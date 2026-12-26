@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#12141a">
+<meta name="description" content="«Суровый таксист» — аркада про шофёра в духе Road Fighter">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffc21d'/%3E%3Crect x='11' y='9' width='10' height='7' rx='2' fill='%231d1b16'/%3E%3Crect x='6' y='13' width='20' height='9' rx='3' fill='%231d1b16'/%3E%3Ccircle cx='10' cy='23' r='3' fill='%231d1b16'/%3E%3Ccircle cx='22' cy='23' r='3' fill='%231d1b16'/%3E%3C/svg%3E">
+<title>Суровый таксист</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%; background: #12141a; overflow: hidden;
+    touch-action: none; overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
+  }
+  /* stage = «безопасная» область экрана (учитывает вырезы и домашнюю панель) */
+  #stage {
+    position: fixed; overflow: hidden;
+    top: env(safe-area-inset-top, 0px); right: env(safe-area-inset-right, 0px);
+    bottom: env(safe-area-inset-bottom, 0px); left: env(safe-area-inset-left, 0px);
+  }
+  canvas {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    display: block; touch-action: none;
+  }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="game" role="img" aria-label="Игра «Суровый таксист»"></canvas></div>
+<script>
+(() => {
+'use strict';
+
+// ───────────── Фото шофёра (вставляется скриптом set_photo.py) ─────────────
+const DRIVER_PHOTO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAECAMQDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD80xnPFPONtR7sCnKefagCVMAc09AN2ajIG3ANOXg0AWlxkY6Vat2TIyKoo2MVPGT171k0VE3rKdQME4rq9AvQJk55B4rglm2AEV02gSmSdMHA71hNXOlM9j1X4mf8I54MuURwLqVdsX+161853MrXE8kzfedix+proPFd++qaktvEDJHHwgHrW/4R+EOs+JbuNVgZYz3IpwcaUdQcHN6HF2tuwtWZVJdumKtWXhXUr7BitZGB7ha+vPAH7N9nbLEt7B57Y7ivZvD/AMGrHTYTizQKegK1jPGRTsjphgpPc/Puy+FGvXWSLVlUeoq6PhdrcakfZW/Kv0Q/4VfaFWXyFUnHIFOuPhTFIv7qJf8Avmsni9DZYI/N2+8FarYl1a0k+XrhawrqwuIciSF0x/eGK/SLUPhaFZlNojIvfb1rzvxn8GrHVbaRTZqkzfxAYxTjjVe0kTLBNbHwnJ8g+btVNmLsfSvoLx5+z1cWdu0tgCzry0deIaz4fu9GlaO4hZCvXIr0YVYz+FnnToypv3kZB6mmNinueaaVyc1sYDSeKYx3EntSsMc9qR+SPSmAg6DFdF4IuBFqEkfeSuZPTkVc0q8/s/UIZweM4NAj1I9aKbFKJY0cfMGGciioA8bHWnR5yewFOkUKcDkUZITHrQMVCCDUgOenWolHFPUBWHNAEoB4z1qxGGbbiqwwGz0zVlW9DWbQ0WFjZ2Udu9dR4c0281G4W3s0LyngYrD0TTLjV7yO2gUvI5wMV9e/A/4Tw6LbxzTx+ZcvgnI6Vw4mvGhHXc9HC4eVeWmxT+EX7OMWI7vVV826f5thH3a+nfCXwyt7NlZYVQAY4Fa/hfw+IAh24r0vR9IAUHFfNyxEqjuz6enhoU1axjaR4SjiRf3YHvW2PD+04C8dhXR2WmjOD09K0v7Md8Kq5qldlaI5D+wtvO3JFWE0sBQNozXZx6ODzjNNbR8NnGKbUkNOJwd1oAkTBXk1zes+CoZ1I8rg161LZopAx061Tu9NSVTxxTewHz1rvgWJlYrHz0xjrXiHxK+CNnrEEubdQzD7wGMV9laro+AwCZrg/Emgq8L5j59KiNWdN6CnShUVmj8rPiB8Mr7wdfyBoma3z8rYrhjxniv0R+JHw/ttW065ilhEmQcZHSviP4jfD+fwlqLkKWt2Y7W9K+iwuLVX3ZbnzOLwnsvejscIxyaj5+lTSDJ46VGx9K9U8oavJOelGAKQHacdRTevU0wOk0vxc1lZRwupdl4zRXNEUUrAMnkUsCvSms/pTVI7ik4A5qQHKc5z1qZCCee1RBRinKMnpQBYXmpYclgijJJwKhXivSfg94GPinX4JJlzbRsCc96xqTVOLkzalTdSaij2P9nr4R/Z4k1e8TMz8ojDpX1p4U8PLbPHiPrXPeDtFjsbWGJEAVVAHFeseH9OASMjt2r42tVdablI+4oUY0YKKOp0PSl2pkdK7SwtgAFVayNDgzjPeuwsLVcE9xSjC+xU5Dra1PBHf9K2baEDHrTLdFAwFq9aooPArrhHU46k3YmhsyTgDj1p1xpp8snFaFoNyYxzVtlJiKkZru5FY8qdeUZHF3Wn4yRWe8JwRjiusvYMKcisx7YAZxxXDOm0z06dbmicje2m9TuXBrlNc0oNCeOa9GvrUFj6dq5vULPh89PSuR9mdcX1PC/FOhKYnAQcivmj4peAodWsrmKSLduztbHQ19leKLFHSQKMYrxXxpoyyQN8v1opzdKXMipRU42Z+avinQJ/D2rTWkyEbDwfUVhOMcdK+gP2g/DHln7Ui/PEfmIFeAPlW5r7DD1PawUj4vE0lSm0hmc1GTk/Sngnp3phHPArrRyCYooLEcUUwIMUrECm5yeaftPNQA4EFfc9KchA4xzTAMEVOEGM0rgWdPtHvruK3RSzuwAxX178IfBa6BZWkQH75gGZq+e/g/ov2/xBHOV3JGe9fY3gnTw9zCP4VrwswrfYPfy6l9tnr/h6x/0aEMeTivRtJh2RjI5GK4/QECRJkZxXeabE02zjj1r5rm1PqLaHXaNGxWMDkDrXa2MeYwcc965nQ7Z/LHr2rsbCNtnI7V30Vc5KuhZtoQASKvQRcVHDCVFS4KHOeK9CMbHlyd9mXYZhDtz3q7HJlSCetYzSFqsxSlVXJra5xTp31JbkBkIzVRrcbcdM1YmCPyD1qGVCy5B5FD2Lg2lYx763HPGa5nW4tiHHFdlNbkgk1zet2XmIfevLrQa1PWozT0PLdfiLgn1ry/xVp/nKQOT3r2bXtLKRHbzivOdct/kmJXn0rki+h3I+Q/jRoi3KSx7Qd4ORXx1rVi+n6jNAwwUY19zfF22xdNIOhNfIPxOs1i1p50GA/UV9Fl03blZ83mMNeZHDMN3NHPelJ4HFNzivdPBGE8+tFLxRTArDlhUo680iIBS5zxis2wHAAn2qVVyOOvaolNWbdd0kfoSKhuw1ue2fBixWzhEko2u56V9V+AWXzFX0r5f8GXirDboqgNx0r6O+Hd1m9hX0FfNYzWVz6jA/Aj3nw7HvfZ2NepaHp++NSO3auF8E6b52yRhyetes6PZ+VGuBXnQpNu7PWlUS2N3TLTYq+ldFZqBjNY9tH+7B9KspM0J5PFdsVy7HJK80dENrKO1LJGRGSBurNt70OBzWiLtCuGYBR3rtg0zzpQlBkEaMCWK1OgZ2xjinxyx85OQelSpIh6Vra+xlKXkNRDjGKcsRHBPFJcXixKu3Ge9UJ78sTg1m2o7ijCc9iebbzz0rD1IKVbuKll1DCsSc1mzTsSeeDXPKSmejTg4as53W41KEV5L4yi+ziVlHB616/q0XmKe+a818aaYz2cmeCBxXFVp2eh2Qndnyd8XpozCWwM818lfEmIPH539019Q/GON4pJINx+U818zeN1zYTIRuz0NergtNTyMdqeVyMWOR0ppXinv8uQO1MP3a+gifPS3GcUUAHHWiqJHeSQcnmgRc1Pu9uaUKSOlc9ydSuYice3ep7dT5iY7Gl6Z70Qtlxjjmm9ilqz1n4dXiJfxCZsJ619V/DGKEXkNySPL9M9a+RPAy75wcfKK9v0Lxg2kWiBG2joBnpXz+KXvH0uEdoo+1vDHiWMIRABha7TTvHPkkgjhepr5B8O/FGe1nt1hG7K5c5qHX/wBoC/bzLawt2ABxv9a5oystT0bN7H2vd/FGz0xIGmnRVkz3rCk+O2nNcsjSLkHAGa+BNR+JGtXrkXMz4zkLu+7Utl4qubiXfJIx6d6mTZtCm+p+iuhfEmHUTtjcZPXmuxs/ECXEQRmwv1r8/PDXxRu9GCsZCx+vSvY/BXxr+1SRLcSfKTyax9rym0qHU+uLPUkKkZ496lXVQWIB6V5faeMDcwo8Tgo4HSp5/EjQxlwxGetdUa3u3OZ0Fc9DvNSQ4y2MVh33ieK1UszjArzPXPiTFbxFfMAf615L42+MIiDxRy7m9jWbqczNI0LbHvt94+tLdgrzDDe9LF4/sZuFnUkDpmvg/wATfE7VruV5YpynPAz0rIsPi5qtpcRkysu0/M+6iLfQmdJ9D9DovFdneRtiQAj3rnPE17Be2bsjDFfHun/Gy+lvdwmYL3x3rr4/jFtsg8zFY8Hr3rZ6o5rOByn7QNktlI9yp+VutfJnimX9w+8+uDX0j478Zw+LtKdGYAZOAa+Z/G5CeZGvbvXbhFY83FvmVzzWXl2571ESe1SOcnjpUYr3YngsbzRSFyDRVEmgbNwwz+dPWxkycGlS4HvUy3ir3NchrZEY01jnJ60Ppxt/nJq3HeKBnPFQ6teK8caLkE9aLjUT0L4aQq0kjnlVFb1tNPqGtm2yfL3YGKz/AIYWay6NdSr8zhePeur0HTXsXOoSRk85ANeNXkud3Pdw8XypI948GeCdKs9Gin1K5WLjLZbmr2oa98OdPV0iiFxMCASRge9eN276x4uuDFA0ssAI3hSRtFdf4y8L2cGk2NlFbHzWQ/vMYJOK5VG7uei7wWp0evaJ4I16CF9NuRFcTj5U7Zrir/wJc6ZcsAm+3/hkU5zWN8OfC2sXuomyu42EVvIPJA64Jr6p8T/DVvDfh6z1SzQzbVUzW7c5p1Emm0OhVbko9z5uGj3NuNuCQK9E+H/hW6v3RkVuteqeFvhbZ/EDT5b2wQpcRgFoiMV3fh3wB/YaKpj8uQH5lxXHyprmPRlU5fd6m98OfBN0bWMTE4AHU11nibwrJDYsirkkce1dJ4OsxHbpnrWx4ntA9u4B5xW0Y+42cMqsvaKJ8GfE9dS0nUZQzMFzwRXimuayRnaWdyelfaXjrwN/wkty8TR+uD6153d/s9waHB/aN7Hu3AskeM5xUxhpdHoRqp6M+X7DwtrXiacbEaCH1PFegaL8GNJXA1TWo4XIyFyM1638PvAk/izUJ3kjNjYQ5VF24314r8afAepaZrl42nLN5tuSB8xwQa3hZanFXqNSsjobP4X6RZsz2OqQ38m7CR7gM1k+MLGzJm06T/Rp7dflXsc+9ct8OPBU0V/p7T3E6yPuaUbzwaX4hW+uxTz+cplt0b91cYwcVuknqcvM5q55brt/c6Zqf2VnPks2BXI/EkC0ZY16lQSa6fxMTqN7asQdwYZrn/i3ZtBJA/UMg/lXfQsmeRiL2Z5ax5xTG45qXaR3qFlJavUTPJaGYzRTuPSiquZm211aInyQ7jQLu14/0fmsteuDT4wWauY2O9+G8eian4ijg1RBFDnCg9Gr6H8afs5aJ4l8LR3eiRrb3SpnjndXyJFM1qwdThs8Edq+qfgJ8YTJpr6Jqcu+SNPkkJ+9xXmYqFSLVSDPYwUqUounNFP4SfDmfTIZdPuBmVWwwr6D0r4L22oRwBl2xAZKY61y/wAOZIr/AF24nUAgv/Wvpvw7ZBkVwP3ZFeVObk7s9WMFHY+ePEGn6T8Ebh/EOpXUWmeHhIsUpcjezMcDavUj3Fe9WPhPwv4u0m3mmggdZI1kjuIHDqQwyMEd/asP9oH9l7QP2kvBtrpd9cPpOs2cimy1NSdkMeQXVk6MWx1PSvUPhz8JPDnw18Jab4c0O1lg0yxQBUmkLs0mPmfJ7E84rVSSgrPUr2knNxktLblTwj8J/C+izSzi3FzcHBVvSu5n02z1KzW2e02oDjkVYtbSJH2RR4A710NrEiwjegAPU1qveWpF+V3ijH0/RdO8Ms01nbiB2GGCjg1mX0QlnaVsAk5roNVlj2ADmuUvrjduUHgdqwmltE6KcW3zS3Ox8OSARKFPSr2vS5TPtg1h+GJ9kAHer+rsXjINUl7hLh+9TONuIRHd7tucHOfWtOSzg1RFa5hEjIMID0FZt/Ltc46itPQ75ZAEcc0oPozacWlzIyrO0t9LkkEVkEXPQCuc8V+ENE1qWW4ntFEsnUmvTrizH+sVQyVQuNJsbtQJoskdeetbcrS0OWUlJ6o8Pfwh4V8PB2jtFctzuzXj/j3Sn8X69BaWtsY9NQ4Ygda+rtU8A6Zdkt5Z2n+HNY9z4NsbOMpDbqhHIOKxcpJ6minCK0PiXxl8E/7OuPPijygwcY6V5P8AFX4fXfiFrG1soyZOje1foH4k8PJcQSh0BBHpXzhrsUeieMFSRRtOSM1tCpJbHJOMZfEfOXiP9nK38O+EjqN1qIjulXJjPevArhfKldeoBxmvfP2jfijJrV2NIs5MW8Rw5U9a8AYmvaw3Py3meHiuRTtTQw4NFNorsOMvCEk805EwfepFGeopwjzWAmVrsgmNAec12Xhj7Rpl2J0DI4X864eQ5mLf3WBr6e8BeDLbxt8O5dTt4h9ogA5HfHWuXEPlgd2DV52O7+AGqSXBO9sEnkGvtDwreILeKNj0FfBHwm1VdO8Wy233VyAF9xX2L4d1fMEZDfMBXg1FqfS0tUe26dtZVYEfSuktoo9qlua8u0HXZDLGrE816FY3ZkiXJ+tRFmvszoIxEgVkGKdNKfKbHAFVIZRgk9KU3Ue1mz+Fb36Aqeuhj6hOzDrjFczfXqxkDPzZrQ16+ea7WCHlie1URpQ+324lYF+pWovc7IxOy8PxusUZxywzVvV2ZVbdxxWjoEUHyKxCgCjxPbRJGdhyuOorrVP3LnD7W9bkseZXl6rTMgPPerOkXQEo5wc9awtQspzql15fKfw4puiTSjUhC4IGa5Wd1kz1Wwuiq7TytTS2sUuWAwap2zARIO5FXGcALzxWqehwzgmyrLahQBnrWNqyKAQcZA61fvbk7sqcgVyev6v5LcngVjIXsjm/E1xHFbt2bnmvif8AaM8Rvompx3ELbpCCuB719Q+NfEiiKTB4HevkLx7DD4x8SXNtI299w2n0rWhuc1WNj5e8VQTjZczkmSdixJrmSxIx0r1f452Mei6jbadGMGFea8oduMV9JTd4I+ZrK02hm7bxRRRWpzmsMk9abO5ihJ6EUpIJ4qtqD/KF9awW5TKRc9fXrX0/+zb44g0vwlqNlLIArIcZ7V8uHk4r1L4VFI3uLQ5HmLkc1jXhzU2dOFnyVEdXpniUWXjB54W4aU8/jX2N8PvEK3unwTO3LKOM18JXUYtr1pUPzBjzXvvwm8YyjSUHmbnT+GvHqQ0PfpVFzWPszQ9URY1bgt/DXpGk6grxqueWFfOvgzxQL4IjHDDt6V7FoWpKFjJOT2ritY9aLuegf2gbcqCevWkvL5VUFGyDWLHcGeMtnkVPbgTHnPHQVPN0OmKVrmbZ6rEdZuGdgNnTNee+KfiS+leMVH/LInCnNeW/Hb4n33gnxZfwWxI4+7mvmnUv2idZvNXjN1anarcuTWsLyTSKmvZ2k+p+llh8SIWtI5TKACM9adffFezFiweUM+PWvglvjRqFxpy/Z5CAQMc9KfbfGaewsWa9YtkcMT1rVc2yIag9WfZPh7x9baxqzrG2WzyK6PUHht9Tt50ONx5Ffn14T/aW/sjxCziM7WbhvWvpPwZ8Yj471awt4vvyEcClUXLoxxhz+9HY+qLS9UxBie1WUu/MBGeRWHGfs9sinrtHNVxqTxN6IO9ZKXQjkujU1C6EKNyOe1eVeLdWbzpCTgetdTrWrswBH3fWvHPH3iKNI5m8zbsrVK5k2o6nnfxX8ZRabpkxMmGwcCvnP4f+I4bnx+s93J+6kYnBqb4x+MJL25miE25AcDFch4MsYDOs8svlyfw+1dtOnyq541WopT0OZ/aF1NdS+Il60bboxgDFeXOcZrqfiXciXxheqrb0XGD61yrHivZpK0EfOVXebYmD60UbaK1MDWQAGs67fMmM5x2q8smBzWRO+XZ/U1ilcuQ6BS9wv8q7rwPqcem61Gz8BlIrjtPjGGc8ntTLm7eO5UxttMZyCKtxurCi+WVz0a+naS8l2j5SSa7f4Y6w1nfqgOd3avIrDxbmNRKn7w8Gu78G3JF/DJGfvHtXl1abirM9mlVUmmj688A6skt1GqcufvGvoTw3KskKlW3Ad6+QvA2pSabrkSno2K+qPBN/HcQ8HGRXjy7H0NN33PR7YEqArZJ611FpHGkMYUcjk1xWmX4J2Kee5rorW/2jdndnqKwUW2dLloeMfHb9nl/iVqb6jYzCOdh8y+tfJvxH/Zh8Q+F4XuFt2njXqyjNfpGxS4jVFk2F+jA9KrT6ZFcQeTNtnQ8EMM10x90zniJSSi9kflLp/gnxFJ+6ht5QE/h2mtD/AIQDxJ4haO0axkQKcZK1+nzfD3w/AUeGxijc/eO0c0f8K/0glJI7WOMj7xC1upGSqXVkj8+tK/ZK1u+ijkVCsgGele/fs/8A7P2s+DvENvqGpOdkXQGvo230+O1keKNVEa/dqZb4286xs4IHWom1Pc6KdZwXKjSuUDHA6Cub1i/aFSu35avT6uoZ13fd6Vz+salFNESCCVrkcdTWM0jB17XRFasGGDivl/4u+NTEHiR8BsjA617H47177HYXEjt8oBxXyb4ju5td1a4myWRc49BXfQXM9TzcVO2iPKPFtw9xcFSSzk5Oa2fDCQWNg13ePtWJDgHuccVy/ia/Sx1JpJRwTWNrnjBtUhjsbcEREjdjvXrRhzHzkqvLc5nXDLLfTXEuT5jkhvbPFZp7nNew2PgI6ro8atFvLrlW9K8z8QaBdeH7wwTxsnJxkda9C2h5XOpMyj1opmKKQzobHQb7V5VitIGkZzgEDiu50f4Aave7vta+ScZr33wJ4RsvD1isSW4aTPJK5Nd4qQQIzkcKMkn0rE8+WJlJ+6j498afC5vBOitcSTjd/Cp6mvKSSz5P516v8evGg8TeJmt4HJtbY4QA8e9eVdD6Vqjsg24pschK8ivYvhJD9sjt3Y52tya8dHJ4FevfCO6W2LQ5wwINcmIV4No9HCu00mfRk+nm0FneIM4xnFe+eBL4QaD55OCF4rxnTb6GfRomfBZK9R8Oox8HTPFy3G0Cvnpbn1MDuNI8UNMG8txvB5rqrHxKDiLu3BNfNd94rk8L3zOxO7guuazbz9pDT9Nu9oky/eojd7G2rZ9iaddySTbXbEaDhq6G11Czs4l8yQbieOa+H4P2sDcXKWyN5cTdZK7bT/jxp020T3oJxz81acsjqp4fn1ufZdhJpmpRhhMvy9s1V1PUdOtP3YmQhuwNfIVj8ftPtLya2+2bUl/1bBulU5vj7pkV64e63ntlulP3uxv9R1umfVlyYyBKkgIfuK5+8n33zgvtRBnNfOp/aSgsm2pchgnRS1Wn/aQ0m+tyr3CpI3vRyvqctShKm7ntN9qafZi6sN/TGetcfJ4hAupIA2Mds15yvxNh1GdRBcBz7Gk0i7lvtbjLMd75wKho5VUaM74raw8lpJbKeXOMCvL4tC+w6TK7jlxnmvT/ABnaCe6CMASG61xfjiSOz0yb5tp2jiumlpoclZ82rPk/4oyImpLGvXJrnvC2kvqOpRYHAOSa0/FM41fxRMvVAeK7PwXoKRorIMEnrX0NKNkfI4idm2eoeFrXybaFAM7QMVreJfBOjeK7YC9tl84D5ZAOlWfDOlCPy1LcAV1NpYw3MuzGTXRY8jnaeh866t+zt5l/K1rc4gJ+UUV9NnQY1OAhYetFOyNPbSIIt9tckwQh0PrXB/Gv4kp4Z8JzWKoINXuRhcHoK9CDDygYwWOCQF71434q/Zw+JHxd1S41iy06X7Hz5YkBBwK5UtRUYOTPlm7le5kklY5ZjlifWvQ/hF8Ij47W71LUZTY6PZ48y4YcMewFYHjr4c698P7qa01mwltHwwVnUgNx2Ne7eEpc/BT4e6DD+7bWp2a4lXr8p4zVvQ72+VXPIviZ4AtvDF3G1k5a3b7rEYyKzvBepmy1SIAf6wjJ9K+k/wBoD4btLpDXUEeVtokHA9utfKk27T5kdMgqetYy95NM1oVbtNH1vourQnRA275sdPWvb/hXq0ep+G5ouDxyPSvlDwP4hivtEikYbii4Ir0T4OeO30nVZ7OR8xyHABPSvnqlNps+uo1OZJnsOp+BrfxG7xPwZCRurlL79lDSX/eT3/lnORxXoEd3iOO5jJO05IFa134qgu4hGT84GDXJFuJ6Ebo8vi/Zd8P/AGXMOoB2HWptP/Zf0uJjHJfuN/Rs9K2NZ8Q/2KTKkreT13V5rrX7Q2pabO8S/v1B4bpiumNST8zup1YR+I7fXf2PwsMV3pGrG4AOJkzylSH9kWwS0VpNWYz4BIrzex/aw1qyaRY7dtje9bem/tSaheMBJbYY9WzWrnL+U39vStZSLWv/ALLP75hZ37FVHBJ61wd7+zlq9vcbBdMVz1zXrmmfGCfXZSgOJDjCiu/0+9gkgRrhwZCOc1l7SRxV6ik/dPFPCnwuu/C5DXkrSEfdOa9B8GW7R6pPcyfLHbDgmuj1TUrQwMBtkZeMelcH4k8SDw/o84Q/vrjsKS1POlco+KPEiXOryCM5CsenevJ/i74qNvo0xVgrEYxmtyxupGWa7lO7IyM14R8Y9da8uordGONx3Yrtw8byR5mJqcsDkdCga8vWmf5izV7Z4P04LHEpXFeaeCNLMnlYGfWvdfDOn5ZWxhVHWvfifIV5dDpLMtCQAMZGK7Xwnp/7gyyr8x6H0rmdM097y6RVUtzzXo1jGbW1jjEXygcmtLnDe5KiOq4jCsvqaKY1wqkgZA9KKLoD2H4K/AKPRtJGqeI1EhU5jR+MY7msD4oftyeBvhp4si0CN4pjE4imaBRtXnHauT/bw/a1k8G258G+FJ1GoTJ+/uYzxED6V8f/ALOX7NmvftAeL0ubpJF0mOUS3V7KM7jnPBPWsPQ9eEVGNkfff7SfgTw7+0B8ALzWLa2iN0lv51ncIgUjjJr89vg94kju9a8FeHZVxJpM0iN784r9Bf2lPiBoHwA+A914ftZ0F88AhtrcHJPGCa/Nz9nWyl1b4m2d4q7281pH/E5oeoqnws+69a0CPW9MvradAyyRYAI9q/Pf4p+GD4d1y7sByIXJB+tfpLBIkhlwPkKgD618NftG6K0XxFeJBu8/JPtWZwYZtSscB8K9fS0uzZTHCOccmvUYtNl0fxLbXEWTBKwO4dK+dZJHsL8tExRkbqK9v+H3xGi1DSjZ3gDy8bSeq4rhr0rrmR9Vha9lys+uvDazPaQFxvjZRzW43hT7ZuaHIZulcf8ACfxYuo2cVvIRwMA17hpEEMRDq42noK8Jxsz6OlO6PK9Q8BX+oWv2dot46HiuL1H9lW/1gsY1KO3NfThvraxY71U5rQsfF0ZUsVGV44oWjOrl5j42b9kjW4HCNGSPWpz+y/qOmL5jI2QOmK+0bfXEuY1YgA9gakutXtVjJmCtu/hq5TaWjB0rdD5D8NfCy90RtzW7eaDySK7n/hEry6hBQMshr3KWexv3hRY1Ut2xUF3FBYO21Rn0xWHM5bi2R4iPBz6XGz3DkyEZINeZ+LdEm1O93MxCoeB619B+J72K3Mk0xGzBOD2r5t8aeP4Iby4KkYjzjBrppps4a07as5rxXq9p4ctGhdhwpytfN3i6YX98k3Ytmur8Z+JZdfvmZmO3P51yt7b+dLaggkE17NGPLqfP4mTkj0HwFp220SQD5mxivb9E04W9pHuGNw5rg/h7op8qA7NyoAcV7JoulG8lVHjyo5Ir0Ez5aq/eNrwtpZtEEpXlvWt6aVmUpkKDRbW5WJAp2qOMU+WEdW6npQ2zOxXNspNFXFiG0UVNxnhHhn9nHXfj98ZrmS4aQaJBsM9246+wPevsT4jfEXwd+yN8No9O06OFL1YtsFsmNztjqa2Pi58UPCn7L/gWaO1SJb5lPk2643MT3Nflf8RfiLrnxc8YXGr6xcPM8jExxE/Ko7cVV7HrLRWKPxW+JevfF3xNcavrdw8hdiY4iflQduK6v9lq9t9O+IdvbsR5jZH51w1xpTm1WTGBXSfs82ckfxc06T+BidxouRPWLP0E8hbKAITuA5496+U/jLpo1P4lqgX5yh2jrX1ixQIMnIxXztrunzX3xsR1i3xW4+YnvmspaHm0H7x8aeMdMfS9YniYFSHPUVm2GpS6bdJLExBB5r3f9pzwLLYXx1e3g2QOf3mBwtfPxAKjFaLVWZ68H1Pov4UfGBtKKrK2EXr7V9Q+Fvi5FfWULGUAfWvzq0XUGgbg4Ir0jwz47u7FCN5x0AzXlV6CvdHu4bEtLU+99U8Tx3MEc63AC7c9a5i0+JrWFzl5BJET8pzXzdF8U530zyGdtw5xmudvfHVzLJuQsqHoM1xujc9GOLSPtpfivFNDHIZVRiPug1Xi8dS6hIZN+UTqM18XR+P71XUCRii+9bejfFrUIJFSUnyj71LoSeht9cifaGk+NoI2eRmy7fcPpRrfj1YoGn84Ej3r5Fn+Lt2ZW8tiu0ce9YeofE3UrqFkaZhntmpWHd9SJYuLR698XPjHlWggmySMHFfOGteIJbx3O44c881Bq+rS30haRixPrWNczbicdK9GFNRPLqTdR6kMn72YAnOa3ZNGMdvZMy4ZjkVn6BYnUtRjjUZGa9VuvD+VsFdeBjArZTSlY56kLwbO58A2Mi6XFKMdBXsfh2yaOEOy4LiuE8HaUwSFAmI1xXrNpABtA4XFeimrHytTWQ1bMKu7GPaoriEuwweV7etXWB3H0HahoN0iY/OoZmVlQbRxRVh3hRsPncPQUVNhnxh8YvG+r/Eu/utZ1e5eZ2AARjwv4VwXhOwW7M7Hll6Cuv8AE1oq6bOAMkYyaq+AdNXz5VC5DDJPpTPWSKmqWQgskA+8QePWp/gheG0+IGnbRmRnIxXS6zoSy2MMrna4yF968p0jXLvwn4te7txmW2mXA9ieaCJK6sfpJFPt+cr820cV5beWdxa/EK6u5ofKjnHyn1r0Pwjrlr4m8KWWqW8iyq8a7ipzzjmqnxA0h7vRF1K3BaeyGdijlh3rOR5cE4TPFfj1avdfCLxDLJHkxMu1q+IgvyqMc4Ffecyr498N3mnSyD7PIpBT/ar4w8a+GpPC2v3NjIpGxjjI7VUWerTehzsEvlTCuq0yYfKeoNclIu1wfWtnSLrBCE8dqmotDtpSs7HbxDKbu1IxBHB4qvp8okjAY9O1Wyg4x0rzz0RFTjjnNSBNhFPDKnHU1EX3c0iSRmz3xUMkvG3qabLL1wcVXkPyZB59aaAZcTgA96pM289alkhbnPJNWdG0l7+9jjwdueTWt0lqNJvRHX/DLSZGvfMZOCeK9iudOMmoadCq5NYPhbTY7OOMqv3RXpnhDQpLu9N9Mhwn+rB7VyRbnU0NcS1Sou/U7PwzpYhtsFMHHSujhQxwDn7p61FBEqRQhTh2qzGQTIoGR/dr2EfGskkAc+YvQCliQupb+HuaW3w9nMDw3b2pAWtYbWIHeZD8zVVyRW2IcHBPuKKy9XkmS/cRZKdsUUwPjjxT/wAgW7+oqL4e/wCsuP8Ad/pRRSPUR1utD/in7A98mvANd/5GzVf9z+lFFAH2Z+yS7P8ACu23MW+Zupz617rpqh7e8DAEeRJwfpRRWLPNqfxGfOHw5J/ta6HbzpOPxNeA/tGqB41mwAOaKKuJ1wPGrr7gq1pX+tWiiqkd9Pc7Ky6rWqnSiivOkemtiOTvQOlFFIRGegpr/dNFFMfQZ/FXU+CwPNc45zRRSl8JtS+I9d0T/Vr+Fe1+FwP7FTiiiow27OTNfgRsE/v7D8avDi9m+goor1D5YVjyamb/AFVl9DRRTARQCORmiiiqA//Z";
+// Область головы и губ на фото (доли ширины/высоты) — пересчитывается скриптом set_photo.py
+const FACE_BOX = [0.080, 0.050, 0.870, 0.920];
+const MOUTH = [0.510, 0.744, 0.160, 0.090];
+
+// ───────────── Telegram ─────────────
+let tg = null, tgUser = null;
+function initTelegram() {
+  if (tg) return;
+  try {
+    const app = window.Telegram && window.Telegram.WebApp;
+    if (!app) return;
+    tg = app;
+    tg.ready();
+    if (tg.expand) tg.expand();
+    if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
+    if (tg.setHeaderColor) tg.setHeaderColor('#12141a');
+    if (tg.setBackgroundColor) tg.setBackgroundColor('#12141a');
+    tgUser = (tg.initDataUnsafe && tg.initDataUnsafe.user) || null;
+  } catch (e) { tg = null; }
+}
+// Скрипт Telegram нужен только внутри Telegram. В обычном браузере его не грузим —
+// иначе страница ждёт telegram.org и игра тормозит на старте.
+const insideTelegram = /Telegram/i.test(navigator.userAgent) || !!window.TelegramWebviewProxy || /tgWebApp/.test(location.hash);
+if (window.Telegram && window.Telegram.WebApp) initTelegram();
+else if (insideTelegram) {
+  const s = document.createElement('script');
+  s.src = 'https://telegram.org/js/telegram-web-app.js';
+  s.async = true;
+  s.onload = initTelegram;
+  document.head.appendChild(s);
+  let tries = 0;                                 // страховка, если onload не сработал
+  const timer = setInterval(() => { if (tg || ++tries > 60) clearInterval(timer); else initTelegram(); }, 100);
+}
+function haptic(kind) {
+  try {
+    const h = tg && tg.HapticFeedback;
+    if (!h) return;
+    if (kind === 'success' || kind === 'error') { if (h.notificationOccurred) h.notificationOccurred(kind); }
+    else if (h.impactOccurred) h.impactOccurred(kind);
+  } catch (e) {}
+}
+function playerName() { return tgUser && tgUser.first_name ? String(tgUser.first_name).slice(0, 14) : ''; }
+
+// ───────────── Константы ─────────────
+const TAU = Math.PI * 2;
+const LW = 480;                                   // логическая ширина мира (высота подстраивается под экран)
+const ROAD_L = 70, ROAD_R = 410, ROAD_W = ROAD_R - ROAD_L;
+const LANES = [ROAD_L + ROAD_W / 6, ROAD_L + ROAD_W / 2, ROAD_R - ROAD_W / 6];
+const CRUISE = 230, VMAX = 350, PXK = 2.0;        // крейсерская, максимум, пикселей на км/ч
+const CAR_W = 60, CAR_H = 114;                    // габариты такси (рисунок 54×104, увеличен в 1.1 раза)
+const BUMPS_MAX = 12;                             // ударов об машины, которые выдерживает кузов
+const HUD_H = 112, BAR_H = 100;                   // высота верхней панели и нижней панели управления
+const STEP_S = 1 / 60;                            // фиксированный шаг логики игры
+const hasTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+
+const C = { yellow: '#ffc21d', yellowD: '#5c4300', ink: '#1d1b16', paper: '#efe9dc', white: '#f4f1ea', gray: '#aab0bc', glass: '#1f2836' };
+const SEDAN_COLORS = ['#d6453a', '#3b74d6', '#3fa858', '#ececec', '#8a5cc9', '#ee8c2b', '#4fb3c9'];
+const SPORTS_COLORS = ['#e0262b', '#ff6d1f'];
+const TRUCK_COLORS = ['#2f6fc9', '#2f9c5a', '#c9552f'];
+const BOARDS = ['ТАКСИ|24/7', 'ШОФЁР|НЕ ХАМИТ', 'БЕНЗИН|РЯДОМ', 'КЛИЕНТ|ВСЕГДА ПРАВ', 'САМАЯ|БЫСТРАЯ ДОСТАВКА', 'ЧАЕВЫЕ|ПРИВЕТСТВУЮТСЯ'];
+const ROOFS = ['#b5563f', '#8a6f5c', '#6f7f95', '#a34f6b', '#c48a4a'];
+const PHRASES = {
+  start: ['Пристегнись. Поехали.', 'Ну, с Богом…', 'Смена началась. Работаем.'],
+  fuel: ['Бензин — дело святое.', 'Заправился, погнали.', 'Полный бак — полный вперёд.'],
+  pass: ['Клиент сел! Погнали.', 'С вас сто пятьдесят, как с куста.', 'Куда едем? А, неважно.'],
+  near: ['Ух! Нормально?', 'Куда прёшь?!', 'Ну ни хрена себе…', 'Чуть не поцеловались.'],
+  spin: ['Ну и кто так ездит?!', 'Осторожнее, разэтакий!', 'У меня пассажир в машине!'],
+  crash: ['Моя ласточка!', 'Шеф, всё пропало…', 'Ну вот. Теперь — в ремонт.'],
+  low: ['Бензин на исходе, шеф.', 'Лампочка мигает. Ищу заправку.'],
+  order: ['Заказ выполнен! Следующий.', 'Примчались быстрее самолёта.', 'Оплата на карте. Отлично.'],
+};
+const ORDERS = [
+  { to: 'АЭРОПОРТ', say: 'Самолёт через час. Успеешь?' },
+  { to: 'ВОКЗАЛ', say: 'Поезд ждать не будет!' },
+  { to: 'ТРЦ', say: 'К открытию скидок. Это святое.' },
+  { to: 'БОЛЬНИЦА', say: 'Тёща лежит. Гони!' },
+  { to: 'СТАДИОН', say: 'К началу матча, шофёр!' },
+  { to: 'БАНЯ', say: 'Пар уже готов, не тяни!' },
+  { to: 'РЫНОК', say: 'Картошка утренняя — самая свежая!' },
+  { to: 'ДАЧА', say: 'Рассада гибнет, время идёт!' },
+  { to: 'ОФИС', say: 'Совещание! Опоздаю — уволят!' },
+  { to: 'ОТЕЛЬ', say: 'Свадьба через полчаса. Гони!' },
+  { to: 'ДЕТСКИЙ САД', say: 'Ребёнка забрать, там закрываются!' },
+  { to: 'ЗООПАРК', say: 'Жираф без меня скучает.' },
+];
+
+// ───────────── Мелкие помощники ─────────────
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+function rand(a, b) { return a + Math.random() * (b - a); }
+function pick(a) { return a[(Math.random() * a.length) | 0]; }
+function laneIdx(x) {                            // ближайшая полоса к координате
+  let li = 0;
+  for (let i = 1; i < 3; i++) if (Math.abs(LANES[i] - x) < Math.abs(LANES[li] - x)) li = i;
+  return li;
+}
+function fmt(n) { return String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+function hit(p, r) { return !!r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h; }
+function hitPad(p, r, d) { return !!r && p.x >= r.x - d && p.x <= r.x + r.w + d && p.y >= r.y - d && p.y <= r.y + r.h + d; }   // увеличенная зона нажатия
+function keep(arr, ok) {                         // удалить из массива лишнее, не создавая новый массив
+  let n = 0;
+  for (let i = 0; i < arr.length; i++) if (ok(arr[i])) arr[n++] = arr[i];
+  arr.length = n;
+  return arr;
+}
+const shadeCache = new Map();
+function shade(hex, amt) {                       // осветлить (amt>0) или затемнить (amt<0) цвет
+  const key = hex + amt;
+  let v = shadeCache.get(key);
+  if (v) return v;
+  const n = parseInt(hex.slice(1), 16), t = amt < 0 ? 0 : 255, a = Math.abs(amt);
+  const r = Math.round((n >> 16) + (t - (n >> 16)) * a);
+  const g = Math.round(((n >> 8) & 255) + (t - ((n >> 8) & 255)) * a);
+  const b = Math.round((n & 255) + (t - (n & 255)) * a);
+  v = '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  shadeCache.set(key, v);
+  return v;
+}
+
+// ───────────── Полотно и кэш спрайтов ─────────────
+const stage = document.getElementById('stage');
+const canvas = document.getElementById('game');
+let ctx = canvas.getContext('2d', { alpha: false });
+
+// Всё, что не меняется (машины, деревья, надписи, панели), рисуется один раз в отдельный
+// холст и дальше просто копируется на экран — это в разы дешевле, чем строить заново каждый кадр.
+let px = 1;                                      // пикселей холста на логический пиксель
+const sprites = new Map();
+const snap = v => Math.round(v * px) / px;       // прижимаем к пикселям экрана, чтобы спрайты оставались чёткими
+function sprite(key, w, h, pad, paint) {         // paint рисует в логическом прямоугольнике (0,0)-(w,h)
+  let s = sprites.get(key);
+  if (s) return s;
+  s = document.createElement('canvas');
+  s.lw = w + 2 * pad; s.lh = h + 2 * pad; s.pad = pad;
+  s.width = Math.max(1, Math.ceil(s.lw * px));
+  s.height = Math.max(1, Math.ceil(s.lh * px));
+  const prev = ctx;
+  ctx = s.getContext('2d');
+  ctx.setTransform(px, 0, 0, px, pad * px, pad * px);
+  try { paint(); } finally { ctx = prev; }
+  sprites.set(key, s);
+  return s;
+}
+function stamp(s, x, y) { ctx.drawImage(s, snap(x - s.pad), snap(y - s.pad), s.lw, s.lh); }        // левый верх
+function stampC(s, cx, cy) { stamp(s, cx - s.lw / 2, cy - s.lh / 2); }                            // по центру
+function evictText() {                           // текстов много (счётчики) — старые выбрасываем
+  let n = 0;
+  for (const k of Array.from(sprites.keys())) {
+    if (k[0] !== 't' || k[1] !== ':') continue;
+    sprites.delete(k);
+    if (++n >= 300) break;
+  }
+}
+
+function rr(x, y, w, h, r) {                     // скруглённый прямоугольник (путь)
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r);
+  ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
+}
+function box(x, y, w, h, r, fill, stroke, lw) {
+  rr(x, y, w, h, r);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.stroke(); }
+}
+function ell(x, y, rx, ry, color) {
+  ctx.fillStyle = color; ctx.beginPath();
+  ctx.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, TAU); ctx.fill();
+}
+function quad(x1, y1, x2, y2, x3, y3, x4, y4, color) {
+  ctx.fillStyle = color; ctx.beginPath();
+  ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.lineTo(x4, y4);
+  ctx.closePath(); ctx.fill();
+}
+function line(x1, y1, x2, y2, color, lw) {
+  ctx.strokeStyle = color; ctx.lineWidth = lw || 2;
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+}
+const FONT = 'system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+function fontStr(size, weight) { return (weight || 800) + ' ' + size + 'px ' + FONT; }
+function wrap(text, maxW) {                      // разбить текст на строки по ширине (шрифт должен быть задан)
+  const words = String(text).split(' '), lines = [];
+  let cur = '';
+  for (const w of words) {
+    const t = cur ? cur + ' ' + w : w;
+    if (cur && ctx.measureText(t).width > maxW) { lines.push(cur); cur = w; } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+function txt(str, x, y, size, color, align, weight, outline, olColor) {   // текст из кэша
+  const pad = outline ? outline + 2 : 2;
+  const key = 't:' + str + '|' + size + '|' + color + '|' + (weight || 800) + '|' + (outline || 0) + '|' + (olColor || '');
+  let s = sprites.get(key);
+  if (!s) {
+    ctx.font = fontStr(size, weight);
+    const tw = Math.ceil(ctx.measureText(str).width), th = Math.ceil(size * 1.5);
+    s = sprite(key, tw, th, pad, () => {
+      ctx.font = fontStr(size, weight); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      if (outline) { ctx.lineJoin = 'round'; ctx.lineWidth = outline; ctx.strokeStyle = olColor || '#000'; ctx.strokeText(str, tw / 2, th / 2); }
+      ctx.fillStyle = color; ctx.fillText(str, tw / 2, th / 2);
+    });
+    if (sprites.size > 800) evictText();
+  }
+  const inner = s.lw - 2 * s.pad;
+  const left = align === 'right' ? x - inner - s.pad : align === 'left' ? x - s.pad : x - s.lw / 2;
+  ctx.drawImage(s, snap(left), snap(y - s.lh / 2), s.lw, s.lh);
+}
+function digits(str, x, y, size, color, align, weight) {   // быстро меняющиеся числа из готового набора цифр
+  const key = 'd:' + size + '|' + color + '|' + (weight || 800);
+  let a = sprites.get(key);
+  if (!a) {
+    const chars = '0123456789 ₽,', pos = {}, H = Math.ceil(size * 1.4);
+    ctx.font = fontStr(size, weight);
+    let total = 0;
+    for (const ch of chars) { pos[ch] = Math.ceil(ctx.measureText(ch).width); total += pos[ch] + 2; }
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.ceil(total * px)); c.height = Math.max(1, Math.ceil(H * px));
+    const prev = ctx;
+    ctx = c.getContext('2d');
+    ctx.setTransform(px, 0, 0, px, 0, 0);
+    ctx.font = fontStr(size, weight); ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = color;
+    let pen = 0;
+    for (const ch of chars) { ctx.fillText(ch, pen, H / 2); const adv = pos[ch]; pos[ch] = [pen, adv]; pen += adv + 2; }
+    ctx = prev;
+    a = { c, pos, h: H };
+    sprites.set(key, a);
+  }
+  let w = 0;
+  for (const ch of str) w += a.pos[ch] ? a.pos[ch][1] : size * 0.6;
+  let pen = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
+  const top = y - a.h / 2;
+  for (const ch of str) {                        // каждый знак — одно копирование, без отрисовки шрифта
+    const p = a.pos[ch];
+    if (!p) continue;
+    ctx.drawImage(a.c, p[0] * px, 0, p[1] * px, a.h * px, pen, top, p[1], a.h);
+    pen += p[1];
+  }
+  return w;
+}
+
+// ───────────── Размер экрана ─────────────
+let S = 1, DPR = 1, LH = 960, controlTop = 860, badOrientation = false;
+let rectL = 0, rectT = 0;                         // где полотно в координатах окна (для перевода касаний)
+let resizePending = false;                        // resize-события сыплются пачками — пересчитываем один раз на кадр
+const btn = {};                                  // кнопки экранного управления
+const ui = {};                                   // кнопки меню и оверлеев
+
+function layoutUI() {
+  const y = LH - BAR_H + 8;
+  btn.left = { x: 16, y, w: 76, h: 76 };
+  btn.right = { x: 168, y, w: 76, h: 76 };       // ▶ вплотную к ТОРМОЗу — правый палец достаёт обе
+  btn.brake = { x: 252, y, w: 104, h: 76 };
+  btn.gas = { x: 364, y, w: 100, h: 76 };
+  btn.pause = { x: 442, y: 8, w: 28, h: 28 };
+  btn.mute = { x: 406, y: 8, w: 28, h: 28 };
+}
+function requestResize() { resizePending = true; }
+function resize() {
+  resizePending = false;
+  const r = stage.getBoundingClientRect();
+  const aw = Math.max(240, r.width), ah = Math.max(240, r.height);
+  badOrientation = hasTouch && aw > ah && ah < 480;
+  LH = Math.round(clamp(LW * ah / aw, 720, 1060));
+  S = Math.min(aw / LW, ah / LH);
+  DPR = Math.min(window.devicePixelRatio || 1, 3, Math.max(2, 1100 / (LW * S)));
+  canvas.style.width = Math.round(LW * S) + 'px';
+  canvas.style.height = Math.round(LH * S) + 'px';
+  const bw = Math.max(1, Math.round(LW * S * DPR)), bh = Math.max(1, Math.round(LH * S * DPR));
+  // присваивание тех же размеров всё равно очищает холст и сбрасывает его состояние — не трогаем зря
+  if (canvas.width !== bw) canvas.width = bw;
+  if (canvas.height !== bh) canvas.height = bh;
+  const cr = canvas.getBoundingClientRect();
+  rectL = cr.left; rectT = cr.top;
+  const npx = DPR * S;
+  if (Math.abs(npx - px) > 1e-6) { px = npx; sprites.clear(); }   // масштаб изменился — спрайты перерисуем
+  controlTop = LH - BAR_H;
+  layoutUI();
+  redrawStatic = true;                           // экран изменился — даже «застывший» кадр нужно перерисовать
+}
+
+// ───────────── Звук (синтез, без файлов) ─────────────
+let AC = null, master = null, engOsc = null, engOsc2 = null, engGain = null, musicGain = null, noiseBuf = null, musicSrc = null, muted = false;
+const MUSIC_VOL = 0.5;
+let musicVol = MUSIC_VOL;
+function musicTarget() { return mode === 'play' || mode === 'over' ? MUSIC_VOL : 0.22; }
+let musicBake = null;                            // незавершённый генератор синтеза трека
+function startMusic() {                          // трек синтезируем после первого кадра — старт не ждёт ~150 мс расчёта
+  if (!AC || !musicGain || musicSrc || musicBake || muted) return;
+  try {
+    musicBake = bakeMusic();
+    requestAnimationFrame(() => setTimeout(pumpMusic, 0));   // первый кусок — после отрисовки старта
+  } catch (e) { musicBake = null; }
+}
+function pumpMusic() {                           // остальное — кусками по ~8 мс между кадрами, без подвисаний
+  if (!musicBake) return;
+  try {
+    const t0 = performance.now();
+    let r;
+    do { r = musicBake.next(); } while (!r.done && performance.now() - t0 < 8);
+    if (!r.done) { setTimeout(pumpMusic, 0); return; }
+    musicBake = null;
+    if (!AC || !musicGain || musicSrc) return;
+    const src = AC.createBufferSource();
+    src.buffer = r.value; src.loop = true;
+    src.connect(musicGain); src.start(0.05);
+    musicSrc = src;
+  } catch (e) { musicBake = null; /* не вышло — игра и звуки работают и без музыки */ }
+}
+function audioInit() {                           // создаётся при первом касании — так требуют браузеры
+  if (AC) { if (AC.state === 'suspended' && !document.hidden) AC.resume(); return; }
+  try {
+    const A = window.AudioContext || window.webkitAudioContext;
+    if (!A) return;
+    AC = new A();
+    master = AC.createGain(); master.gain.value = muted ? 0 : 0.6; master.connect(AC.destination);
+    // двигатель: две «пилы» через фильтр, высота зависит от скорости
+    const filt = AC.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 700; filt.Q.value = 2;
+    engGain = AC.createGain(); engGain.gain.value = 0;
+    filt.connect(engGain); engGain.connect(master);
+    engOsc = AC.createOscillator(); engOsc.type = 'sawtooth'; engOsc.frequency.value = 60; engOsc.connect(filt);
+    engOsc2 = AC.createOscillator(); engOsc2.type = 'square'; engOsc2.frequency.value = 30; engOsc2.connect(filt);
+    engOsc.start(); engOsc2.start();
+    // музыка: весь трек — один зацикленный буфер, ему не нужны ни кадры, ни таймеры
+    musicGain = AC.createGain(); musicGain.gain.value = musicVol = musicTarget(); musicGain.connect(master);
+    // общий запас шума для эффектов
+    noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // сам трек — отдельной задачей после отрисовки первого кадра, чтобы тап не подвисал
+    requestAnimationFrame(() => setTimeout(startMusic, 0));
+  } catch (e) { AC = null; }
+}
+function musicDuck() {                           // в меню и на паузе музыка тише
+  const v = musicTarget();
+  if (!AC || v === musicVol) return;
+  musicVol = v;
+  musicGain.gain.setTargetAtTime(v, AC.currentTime, 0.25);
+}
+function engineUpdate() {
+  if (!AC) return;
+  const on = mode === 'play' && player.deadT <= 0 && player.speed > 1 && !badOrientation;
+  const f = 40 + player.speed * 0.26, t = AC.currentTime;
+  engOsc.frequency.setTargetAtTime(f, t, 0.06);
+  engOsc2.frequency.setTargetAtTime(f / 2, t, 0.06);
+  engGain.gain.setTargetAtTime(on ? 0.045 + 0.035 * player.speed / VMAX : 0, t, 0.1);
+}
+function tone(freq, dur, type, vol, slideTo) {
+  if (!AC) return;
+  const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || 'square'; o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(vol || 0.12, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
+}
+function noiseBurst(dur, vol) {
+  if (!AC || !noiseBuf) return;
+  const t = AC.currentTime, s = AC.createBufferSource();
+  s.buffer = noiseBuf; s.loop = true;
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
+  const g = AC.createGain();
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(master);
+  s.start(t, Math.random()); s.stop(t + dur + 0.02);
+}
+function seq(notes, step, type, vol, dur) {      // короткая мелодия для эффектов
+  if (!AC) return;
+  notes.forEach((f, i) => {
+    const t = AC.currentTime + i * step / 1000, o = AC.createOscillator(), g = AC.createGain(), d = dur || 0.14;
+    o.type = type || 'square'; o.frequency.value = f;
+    g.gain.setValueAtTime(vol || 0.1, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.02);
+  });
+}
+const sfx = {
+  click: () => tone(700, 0.05, 'square', 0.08),
+  fuel: () => seq([660, 990], 90),
+  pass: () => seq([523, 784, 1047], 80, 'triangle', 0.14, 0.16),
+  spin: () => { noiseBurst(0.25, 0.5); tone(200, 0.25, 'sawtooth', 0.12, 80); },
+  crash: () => { noiseBurst(0.7, 0.9); tone(120, 0.6, 'sawtooth', 0.18, 30); },
+  low: () => tone(330, 0.1, 'square', 0.07),
+  order: () => seq([523, 659, 784, 1047], 110, 'square', 0.1, 0.16),
+  near: () => tone(880, 0.05, 'square', 0.05),
+  over: () => seq([392, 330, 262, 196], 160, 'triangle', 0.12, 0.22),
+};
+function toggleMute() {
+  muted = !muted;
+  if (master) master.gain.value = muted ? 0 : 0.6;
+  if (!muted) startMusic();                      // включили звук до синтеза трека — запускаем музыку сейчас
+}
+
+// ───────────── Музыка в духе Rock n' Roll Racing ─────────────
+// Восемь тактов (ми–соль–ля, рифф «восмерками», а во второй половине — соло) синтезируются
+// один раз в звуковой буфер. Трек крутится сам, поэтому не подвисает, даже если страница тормозит.
+const BPM = 148, NOTE16 = 60 / BPM / 4, BARS = 8;
+const ROOTS = [82.41, 82.41, 98.00, 110.00, 82.41, 98.00, 110.00, 123.47];      // ми ми соль ля | ми соль ля си
+const RIFF_A = 'X..x..x.5..x..x.', RIFF_B = 'X..x..x.5..x..xo', RIFF_FILL = 'X..x..x.5..x5o5o';   // X аккорд, x глушение, 5 квинта, o октава
+const RIFF = [RIFF_A, RIFF_A, RIFF_A, RIFF_B, RIFF_A, RIFF_A, RIFF_B, RIFF_FILL];
+const BASS = 'x.x.x.o.x.x.x.o.', BASS_UP = 'x.x.x.x.x.x.o.o.';
+const KICK = 'x.....x.x.x.....';
+const LEAD = [                                   // [шаг, частота, длина в шестнадцатых]
+  [64, 329.63, 2], [66, 392.00, 1], [67, 440.00, 1], [68, 493.88, 3], [72, 587.33, 2], [74, 493.88, 2], [76, 440.00, 2], [78, 392.00, 2],
+  [80, 392.00, 2], [83, 440.00, 1], [84, 493.88, 3], [88, 587.33, 2], [90, 659.26, 2], [92, 587.33, 2], [94, 493.88, 2],
+  [96, 440.00, 2], [98, 493.88, 1], [99, 587.33, 1], [100, 659.26, 3], [104, 587.33, 2], [106, 493.88, 2], [108, 440.00, 2], [110, 392.00, 2],
+  [112, 369.99, 2], [114, 440.00, 1], [115, 493.88, 1], [116, 587.33, 3], [120, 493.88, 2], [122, 440.00, 2], [124, 369.99, 4],
+];
+const frac = v => v - Math.floor(v), saw = p => 2 * frac(p) - 1;
+function waveTable(n, fn) {                      // один период формы волны, нормированный
+  const t = new Float32Array(n);
+  let peak = 0;
+  for (let i = 0; i < n; i++) { t[i] = fn(i / n); if (Math.abs(t[i]) > peak) peak = Math.abs(t[i]); }
+  if (peak > 0) for (let i = 0; i < n; i++) t[i] /= peak;
+  return t;
+}
+function smooth(t, k) {                          // сгладить верха (однополюсный фильтр по кругу)
+  const o = new Float32Array(t.length);
+  let y = t[t.length - 1] * k;
+  for (let r = 0; r < 2; r++) for (let i = 0; i < t.length; i++) { y += (t[i] - y) * k; o[i] = y; }
+  return o;
+}
+const CHUG = smooth(waveTable(1024, p => Math.tanh(2.6 * (saw(2 * p) + saw(3 * p)))), 0.16);      // «пауэр-аккорд» с перегрузом
+const LEAD_W = smooth(waveTable(512, p => {      // соло-гитара: тёплый «квадрат» с насыщением
+  let v = 0;
+  for (let n = 1; n <= 11; n++) v += (n & 1 ? 1 : 0.45) * Math.sin(TAU * n * p) / n;
+  return Math.tanh(2.2 * v);
+}), 0.35);
+const BASS_W = waveTable(256, p => {
+  let v = 0;
+  for (let n = 1; n <= 9; n++) v += (n & 1 ? 1 : 0.35) * Math.sin(TAU * n * p) / n * Math.exp(-n / 5);
+  return v;
+});
+function* bakeMusic() {                          // генератор: каждый yield отдаёт управление, чтобы не подвешивать кадр
+  const sr = 32000, total = Math.round(BARS * 16 * NOTE16 * sr);
+  const mix = new Float32Array(total), lead = new Float32Array(total);
+  let seed = 987654321;
+  const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return seed / 0x7fffffff * 2 - 1; };
+  const osc = (table, f) => {                    // табличный генератор с линейной интерполяцией
+    const N = table.length;
+    let ph = Math.random();
+    return () => {
+      ph += f / sr; if (ph >= 1) ph -= 1;
+      const x = ph * N, k = x | 0, a = table[k], b = table[k + 1 === N ? 0 : k + 1];
+      return a + (b - a) * (x - k);
+    };
+  };
+  const env = (t, dur, atk, tau, rel) => Math.min(1, t / atk) * Math.exp(-t / tau) * Math.min(1, Math.max(0, (dur - t) / rel));
+  const put = function* (buf, start, dur, gen, vol) {    // наложить голос с текущего момента
+    const i0 = Math.round(start * sr), n = Math.min(Math.round(dur * sr), total - i0);
+    for (let i = 0; i < n; i++) {
+      buf[i0 + i] += gen(i / sr) * vol;
+      if ((i & 2047) === 2047) yield;
+    }
+  };
+  const hp = () => { let y = 0, prev = 0; return x => { y = 0.8 * (y + x - prev); prev = x; return y; }; };
+  for (let bar = 0; bar < BARS; bar++) {
+    const t0 = bar * 16 * NOTE16, root = ROOTS[bar], bassP = bar === 3 || bar === 7 ? BASS_UP : BASS;
+    for (let s = 0; s < 16; s++) {
+      const t = t0 + s * NOTE16, c = RIFF[bar][s];
+      if (c !== '.') {                           // ритм-гитара
+        const acc = c === 'X', f = root * 2 * (c === '5' ? 1.5 : c === 'o' ? 2 : 1);
+        const dur = acc ? NOTE16 * 3 : NOTE16 * 1.6, o = osc(CHUG, f), tau = acc ? 0.16 : 0.055;
+        yield* put(mix, t, dur, tt => o() * env(tt, dur, 0.003, tau, 0.012), acc ? 0.5 : 0.34);
+      }
+      if (bassP[s] !== '.') {                    // бас
+        const o = osc(BASS_W, root * (bassP[s] === 'o' ? 2 : 1)), dur = NOTE16 * 1.75;
+        yield* put(mix, t, dur, tt => o() * env(tt, dur, 0.004, 0.2, 0.015), 0.42);
+      }
+      if (KICK[s] !== '.' || ((bar === 3 || bar === 7) && s === 14)) {   // бочка
+        let ph = 0;
+        yield* put(mix, t, 0.17, tt => { ph += (46 + 120 * Math.exp(-tt / 0.028)) / sr; return Math.sin(TAU * ph) * Math.exp(-tt / 0.06); }, 0.9);
+      }
+      if (s === 4 || s === 12 || (bar === BARS - 1 && s >= 12)) {        // малый барабан (в конце — сбивка)
+        const f = hp();
+        let ph = 0;
+        yield* put(mix, t, 0.14, tt => { ph += 186 / sr; return (f(rnd()) * 2.2 * Math.exp(-tt / 0.045) + 0.4 * Math.sin(TAU * ph) * Math.exp(-tt / 0.03)) * Math.min(1, tt / 0.001); }, 0.5);
+      }
+      if (s % 2 === 0 || s === 7) {              // хэт
+        const open = s === 14 && (bar === 3 || bar === BARS - 1), f = hp(), hd = open ? 0.16 : 0.04;
+        yield* put(mix, t, hd, tt => f(rnd()) * 3 * Math.exp(-tt / (open ? 0.07 : 0.012)), open ? 0.2 : 0.15);
+      }
+    }
+  }
+  for (const [st, f, len] of LEAD) {             // соло с вибрато
+    const dur = len * NOTE16;
+    let ph = 0;
+    yield* put(lead, st * NOTE16, dur, tt => {
+      ph += f * (1 + (tt > 0.09 ? 0.0045 * Math.sin(TAU * 5.5 * tt) : 0)) / sr; if (ph >= 1) ph -= 1;
+      const x = ph * 512, k = x | 0, a = LEAD_W[k], b = LEAD_W[k + 1 === 512 ? 0 : k + 1];
+      return (a + (b - a) * (x - k)) * env(tt, dur, 0.006, 0.3, 0.045);
+    }, 1);
+  }
+  const d = Math.round(NOTE16 * 2 * sr);         // эхо соло на две шестнадцатые
+  for (let i = 0; i < total; i++) {
+    mix[i] += lead[i] * 0.3 + (i >= d ? lead[i - d] * 0.11 : 0);
+    if ((i & 8191) === 8191) yield;
+  }
+  let peak = 0;
+  for (let i = 0; i < total; i++) if (Math.abs(mix[i]) > peak) peak = Math.abs(mix[i]);
+  const buf = AC.createBuffer(1, total, sr), out = buf.getChannelData(0);
+  for (let i = 0; i < total; i++) {
+    out[i] = mix[i] / peak * 0.9;
+    if ((i & 16383) === 16383) yield;
+  }
+  return buf;
+}
+
+// ───────────── Состояние игры ─────────────
+const player = { x: LANES[1], y: 800, speed: 0, angle: 0, spinT: 0, invT: 0, deadT: 0, drift: 0, mood: 'stern', moodT: 0 };
+let mode = 'menu';                               // menu | play | pause | over
+let enemies = [], pickups = [], scenery = [], parts = [], floats = [], streaks = [];
+let fuel = 100, money = 0, lives = 3, dist = 0, kmTotal = 0;
+let bumps = 0;                                    // повреждения кузова от ударов об машины
+let orderN = 1, orderDist = 2.4, orderTime = 0, ordersDone = 0, passengers = 0;
+let spawnT = 1.2, fuelT = 5, passT = 3.5, scrollY = 0, rowGap = 0, rowN = 0;
+let shake = 0, lowFuelT = 0, lowWarned = false, boosting = false, nearSayT = 0;
+let banner = null, speech = null, speechQueue = [], over = null;
+let best = 0;
+try { best = +localStorage.getItem('stern_taxi_best') || 0; } catch (e) {}
+let orderName = ORDERS[0], orderLabel = 'ЗАКАЗ 1 → АЭРОПОРТ';
+let smokeT = 0;                                   // таймер клубов дыма из повреждённого кузова
+const laneCars = [[], [], []];                    // машины по полосам — массивы используются повторно, без мусора
+
+// ───────────── Фразы шофёра ─────────────
+function mkSpeech(text) { const d = clamp(text.length * 0.085, 2.0, 3.4); return { text, t: d, dur: d, lines: null }; }
+function say(text) {
+  if (speech) { if (speechQueue.length < 2) speechQueue.push(text); return; }
+  speech = mkSpeech(text);
+}
+
+// ───────────── Управление игрой ─────────────
+function startGame() {
+  Object.assign(player, { x: LANES[1], speed: 0, angle: 0, spinT: 0, invT: 0, deadT: 0, drift: 0, mood: 'stern', moodT: 0 });
+  enemies = []; pickups = []; parts = []; floats = []; streaks = [];
+  fuel = 100; money = 0; lives = 3; dist = 0; kmTotal = 0; bumps = 0;
+  orderN = 1; orderDist = 2.4; orderTime = 0; ordersDone = 0; passengers = 0;
+  orderName = ORDERS[0];
+  spawnT = 1.6; fuelT = 4.5; passT = 2.8; shake = 0; lowWarned = false; lowFuelT = 0; boosting = false; nearSayT = 0; smokeT = 0;
+  orderLabel = 'ЗАКАЗ 1 → ' + orderName.to;
+  banner = null; speech = null; speechQueue = []; over = null;
+  mode = 'play';
+  say(pick(PHRASES.start));
+  say(orderName.say);
+}
+function goMenu() {
+  mode = 'menu'; over = null; banner = null; speech = null; speechQueue = [];
+  enemies = []; pickups = []; parts = []; floats = []; streaks = [];
+  Object.assign(player, { x: LANES[1], speed: 0, angle: 0, spinT: 0, invT: 0, deadT: 0, drift: 0, mood: 'stern', moodT: 0 });
+}
+function gameOver(reason) {
+  mode = 'over';
+  const m = Math.floor(money);
+  const newBest = m > best;
+  if (newBest) { best = m; try { localStorage.setItem('stern_taxi_best', String(best)); } catch (e) {} }
+  over = { reason, newBest, sent: false, countdown: tg ? 3.5 : 0 };
+  say(reason === 'fuel' ? 'Бензин кончился. Всё, смена окончена.' : 'Ну вот. Разбил ласточку.');
+  sfx.over(); haptic('error');
+}
+function sendResult() {
+  over.countdown = 0; redrawStatic = true;
+  if (!tg || over.sent) return;
+  try {
+    tg.sendData(JSON.stringify({ v: 1, money: Math.floor(money), km: +kmTotal.toFixed(1), orders: ordersDone, pass: passengers }));
+    over.sent = true;
+  } catch (e) { over.failed = true; }
+}
+function respawn() {
+  let li = 0;
+  for (let i = 1; i < LANES.length; i++) if (Math.abs(LANES[i] - player.x) < Math.abs(LANES[li] - player.x)) li = i;
+  player.x = LANES[li]; player.speed = 0; player.deadT = 0; player.invT = 2.6; player.angle = 0; player.spinT = 0;
+  bumps = 0;                                     // из «ремонта» такси выходит подлатанным
+  keep(enemies, e => e.y < player.y - 460);
+  keep(pickups, p => p.y < player.y - 300);
+}
+function crash() {
+  player.x = clamp(player.x, ROAD_L + CAR_W / 2, ROAD_R - CAR_W / 2);
+  lives--;
+  player.deadT = 1.7; player.spinT = 0; player.angle = 0;
+  boom(player.x, player.y, 46); shake = 0.6;
+  player.mood = 'shock'; player.moodT = 2;
+  say(pick(PHRASES.crash)); sfx.crash(); haptic('heavy');
+  floats.push({ x: player.x, y: player.y - 70, text: lives > 0 ? 'ТАКСИ В РЕМОНТ' : 'ПОСЛЕДНЯЯ МАШИНА', color: '#ff6b5e', t: 1.6 });
+}
+function hitCar(e) {
+  player.spinT = 1.15;
+  player.drift = (player.x < e.x ? -1 : 1) * 75;
+  fuel = Math.max(0, fuel - 6);
+  bumps++;
+  e.speed = Math.max(60, e.speed - 45);
+  e.bx += (player.x < e.bx ? 1 : -1) * 4;
+  shake = 0.35;
+  player.mood = 'angry'; player.moodT = 2;
+  if (bumps >= BUMPS_MAX) {                      // кузов не выдержал — такси развалилось
+    boom(player.x, player.y, 40); shake = 0.6;
+    player.deadT = 1.7; player.spinT = 0; player.angle = 0; lives = 0;
+    say('Всё, кузов развалился… Шеф, это конец смены.');
+    floats.push({ x: player.x, y: player.y - 70, text: 'КУЗОВ РАЗВАЛИЛСЯ', color: '#ff6b5e', t: 1.6 });
+    sfx.crash(); haptic('heavy');
+    return;
+  }
+  if (bumps === BUMPS_MAX - 2) say('Ещё пара ударов — и развалится!');
+  else if (bumps === Math.floor(BUMPS_MAX / 2)) say('Кузов ходит ходуном.');
+  floats.push({ x: player.x, y: player.y - 70, text: 'удар ' + bumps + '/' + BUMPS_MAX + '  −6 ⛽', color: bumps >= BUMPS_MAX - 3 ? '#ff9d93' : '#ffc9a3', t: 1.3 });
+  say(pick(PHRASES.spin)); sfx.spin(); haptic('medium');
+}
+function collect(p) {
+  if (p.kind === 'fuel') {
+    fuel = Math.min(100, fuel + 35); lowWarned = false;
+    floats.push({ x: p.x, y: p.y - 20, text: 'БЕНЗИН +35', color: '#7fe08a', t: 1.3 });
+    if (Math.random() < 0.5) say(pick(PHRASES.fuel));
+    sfx.fuel(); haptic('light');
+  } else {
+    money += 150; passengers++;
+    floats.push({ x: p.x, y: p.y - 20, text: '+150 ₽', color: C.yellow, t: 1.3 });
+    say(pick(PHRASES.pass)); sfx.pass(); haptic('medium');
+    player.mood = 'happy'; player.moodT = 1.2;
+  }
+}
+function completeOrder() {
+  ordersDone++;
+  const bonus = 300 + 100 * Math.min(orderN, 10);
+  const par = orderDist / CRUISE * 3600 * 1.08;  // время, за которое заказ «по плану»
+  const extra = orderTime < par ? 200 : 0;
+  money += bonus + extra;
+  banner = { t: 2.6, dur: 2.6, l1: 'ЗАКАЗ ВЫПОЛНЕН!', l2: '+' + fmt(bonus + extra) + ' ₽' + (extra ? ' · скорость!' : '') };
+  fuel = 100;
+  dist -= orderDist;
+  orderN++; orderTime = 0;
+  orderDist = Math.min(5, 2.4 + 0.4 * (orderN - 1));
+  orderName = ORDERS[(orderN - 1) % ORDERS.length];
+  orderLabel = 'ЗАКАЗ ' + orderN + ' → ' + orderName.to;
+  player.invT = Math.max(player.invT, 1.2);
+  say(pick(PHRASES.order)); say(orderName.say);
+  sfx.order(); haptic('success');
+}
+function boom(x, y, n) {
+  for (let i = 0; i < n; i++) {
+    const life = rand(0.4, 0.95);
+    parts.push({ x: x + rand(-20, 20), y: y + rand(-40, 40), vx: rand(-230, 230), vy: rand(-280, 120), life, max: life, size: rand(4, 12), color: pick(['#ffd54f', '#ff9800', '#ff5722', '#e53935', '#8a8a8a', '#4a4a4a']) });
+  }
+}
+
+// ───────────── Появление объектов на дороге ─────────────
+function spawnEnemy() {
+  const n = orderN, r = Math.random(), pTruck = Math.min(0.28, 0.06 + 0.03 * n);
+  let type = 'sedan';
+  if (r < pTruck) type = 'truck';
+  else if (r < pTruck + Math.min(0.5, 0.1 + 0.07 * (n - 1))) type = 'sports';
+  // в полосе не должно быть машины ближе 300 px к месту появления
+  const busy = new Set(enemies.filter(e => e.y < 300 && e.y > -300).map(e => laneIdx(e.x)));
+  const cands = [0, 1, 2].filter(i => !busy.has(i));
+  if (!cands.length) return;
+  // и машины не должны перегородить сразу все три полосы
+  const near = new Set(enemies.filter(e => e.y > -260 && e.y < 120).map(e => laneIdx(e.x)));
+  if (near.size >= 2) return;
+  const lane = pick(cands), sp = (n - 1) * 3;
+  const wob = { bx: LANES[lane], wob: type === 'truck' ? rand(4, 8) : rand(7, 13), ws: rand(0.8, 1.5), wph: rand(0, TAU) };
+  if (type === 'truck') enemies.push({ type, x: LANES[lane], y: -100, w: 60, h: 176, speed: rand(95, 112), color: pick(TRUCK_COLORS), passed: false, ...wob });
+  else if (type === 'sports') enemies.push({ type, x: LANES[lane], y: -70, w: 56, h: 98, speed: rand(150, 175) + sp, color: pick(SPORTS_COLORS), passed: false, changed: false, ...wob });
+  else enemies.push({ type, x: LANES[lane], y: -70, w: 54, h: 100, speed: rand(120, 165) + sp, color: pick(SEDAN_COLORS), passed: false, ...wob });
+}
+function spawnPickup(kind) {
+  const cands = [0, 1, 2].filter(i => !enemies.some(e => Math.abs(e.x - LANES[i]) < 80 && e.y < 260 && e.y > -260)
+    && !pickups.some(p => Math.abs(p.x - LANES[i]) < 80 && p.y < 160));
+  if (!cands.length) return;
+  const lane = pick(cands);
+  pickups.push({ kind, x: LANES[lane] + rand(-18, 18), y: -60, taken: false });
+}
+function spawnInterval() { return Math.max(0.5, 1.0 - 0.06 * (orderN - 1)); }
+
+// ───────────── Обочина ─────────────
+function updateScenery(scroll) {
+  rowGap -= scroll;
+  while (rowGap <= 0) { rowGap += 84; rowN++; spawnRow(); }
+  for (const s of scenery) s.y += scroll;
+  keep(scenery, s => s.y < LH + 150);
+}
+function spawnRow() {
+  if (rowN % 4 === 0) scenery.push({ kind: 'lamp', side: (rowN / 4) % 2 ? 1 : -1, y: -110 });
+  for (const side of [-1, 1]) {
+    const r = Math.random();
+    if (r < 0.26) scenery.push({ kind: 'tree', side, y: -110, r: rand(16, 30), x: rand(14, 44) });
+    else if (r < 0.36) scenery.push({ kind: 'bush', side, y: -110, r: rand(8, 13), x: rand(10, 46) });
+    else if (r < 0.46) scenery.push({ kind: 'house', side, y: -110, x: 27, v: Math.random() < 0.5 ? 0 : 1, color: pick(ROOFS) });
+    else if (r < 0.49) scenery.push({ kind: 'sign', side, y: -110, x: 16, type: Math.random() < 0.5 ? 0 : 1 });
+    else if (r < 0.52) scenery.push({ kind: 'board', side, y: -110, x: 34, text: pick(BOARDS) });
+  }
+}
+
+// ───────────── Логика ─────────────
+function update(dt) {
+  boosting = false;
+  // --- такси ---
+  if (player.deadT > 0) {
+    player.deadT -= dt;
+    player.speed = Math.max(0, player.speed - 420 * dt);
+    if (player.deadT <= 0) {
+      if (lives <= 0) { gameOver('crash'); return; }
+      respawn();
+    }
+  } else {
+    if (player.spinT > 0) {                      // занос после удара
+      player.spinT -= dt;
+      player.angle += 9.5 * dt;
+      player.speed = Math.max(45, player.speed - 240 * dt);
+      player.x += player.drift * dt;
+      if (player.spinT <= 0) { player.angle = 0; player.invT = 1.4; }
+    } else {
+      if (input.boost && player.speed < VMAX) {
+        player.speed = Math.min(VMAX, player.speed + 170 * dt);
+        boosting = player.speed > CRUISE + 5;
+      } else if (input.brake) {
+        player.speed = Math.max(0, player.speed - 300 * dt);
+      } else if (player.speed < CRUISE) {
+        player.speed = Math.min(CRUISE, player.speed + 115 * dt); // машина сама набирает ход, как в Road Fighter
+      } else if (player.speed > CRUISE) {
+        player.speed = Math.max(CRUISE, player.speed - 80 * dt);
+      }
+      const st = input.steer;                    // руль от свайпа/кнопок, плавный от 0 до ±1
+      player.x += st * 375 * dt;
+    }
+    if (player.x - CAR_W / 2 < ROAD_L || player.x + CAR_W / 2 > ROAD_R) crash();
+  }
+  if (player.invT > 0) player.invT -= dt;
+  if (player.moodT > 0) { player.moodT -= dt; if (player.moodT <= 0) player.mood = 'stern'; }
+
+  // --- топливо и деньги ---
+  if (player.deadT <= 0) {
+    const burn = (0.25 + 1.6 * player.speed / VMAX) * (boosting ? 1.8 : 1.0);
+    fuel = Math.max(0, fuel - burn * dt);
+    const dkm = player.speed * dt / 3600;
+    dist += dkm; kmTotal += dkm; orderTime += dt;
+    money += player.speed * 0.02 * dt;
+    if (bumps >= 6 && (smokeT -= dt) <= 0) {     // повреждённый кузов дымит: 20 клубов в секунду вместо 60
+      smokeT = 0.05;
+      const sl = rand(0.45, 0.85);
+      parts.push({ x: player.x + rand(-10, 10), y: player.y - CAR_H / 2 + 8, vx: rand(-16, 16), vy: rand(-48, -20), life: sl, max: sl, size: rand(4, 7), color: bumps >= 10 ? '#3a3a3a' : '#8f9094', smoke: true });
+    }
+    if (fuel < 25 && fuel > 0) {
+      lowFuelT -= dt;
+      if (lowFuelT <= 0) { lowFuelT = 1.6; sfx.low(); if (!lowWarned) { lowWarned = true; say(pick(PHRASES.low)); } }
+    } else lowWarned = false;
+  }
+
+  // --- дорога движется ---
+  const scroll = player.speed * PXK * dt;
+  scrollY = (scrollY + scroll) % 960000;         // кратно периоду фона (480) — на обороте счётчика узор не прыгнет
+  updateScenery(scroll);
+  if (boosting && Math.random() < 0.03) streaks.push({ x: rand(ROAD_L + 12, ROAD_R - 12), y: HUD_H - 20, len: rand(40, 110), a: rand(0.15, 0.35) });
+
+  // --- трафик ---
+  spawnT -= dt;
+  if (spawnT <= 0 && player.deadT <= 0) { spawnEnemy(); spawnT = spawnInterval() * rand(0.7, 1.35); }
+  fuelT -= dt; if (fuelT <= 0) { spawnPickup('fuel'); fuelT = rand(6.5, 10); }
+  passT -= dt; if (passT <= 0) { spawnPickup('pass'); passT = rand(5, 8.5); }
+
+  const hw = (CAR_W - 10) / 2, hh = (CAR_H - 14) / 2;   // хитбокс такси чуть меньше рисунка
+  for (const e of enemies) {
+    e.y += (player.speed - e.speed) * PXK * dt;
+    if (e.type === 'sports' && !e.changed && e.y > 20 && e.y < player.y - 250) {   // спортивные перестраиваются под тебя
+      e.changed = true;
+      let best = LANES[0];
+      for (const lx of LANES) if (Math.abs(lx - player.x) < Math.abs(best - player.x)) best = lx;
+      const occupied = enemies.some(o => o !== e && laneIdx(o.x) === laneIdx(best) && Math.abs(o.y - e.y) < (o.h + e.h) / 2 + 44);
+      if (!occupied) e.tx = best;                // полоса занята — остаётся в своей
+    }
+    if (e.tx !== undefined && e.bx !== e.tx) e.bx += clamp(e.tx - e.bx, -215 * dt, 215 * dt);
+    e.x = e.bx + Math.sin(time * e.ws + e.wph) * e.wob;   // лёгкое рысканье в полосе: встать «между рядами» навсегда не выйдет
+  }
+  // машины не наезжают друг на друга: догоняющий встаёт за передним и притормаживает
+  for (const arr of laneCars) arr.length = 0;
+  for (const e of enemies) laneCars[laneIdx(e.x)].push(e);
+  for (const arr of laneCars) {
+    arr.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < arr.length; i++) {
+      const front = arr[i - 1], back = arr[i];
+      const gap = (front.h + back.h) / 2 + 16;
+      if (back.y - front.y < gap) {
+        if (front.y + gap < player.y - 150) back.y = front.y + gap;
+        if (back.speed > front.speed) back.speed = front.speed;
+        else if (back.y < player.y - 170) back.y += 30 * dt;       // прижался — медленно отстаёт
+      }
+    }
+  }
+  for (const e of enemies) {
+    const overlapX = Math.abs(e.x - player.x) < hw + (e.w - 10) / 2;
+    const overlapY = Math.abs(e.y - player.y) < hh + (e.h - 10) / 2;
+    if (overlapX && overlapY && player.deadT <= 0 && player.spinT <= 0 && player.invT <= 0) hitCar(e);
+    else if (!e.passed && e.y - e.h / 2 > player.y + CAR_H / 2) {        // проехали впритирку
+      e.passed = true;
+      if (player.deadT <= 0 && Math.abs(e.x - player.x) < (CAR_W + e.w) / 2 + 5) {
+        money += 25;
+        floats.push({ x: player.x, y: player.y - 70, text: 'впритирку +25 ₽', color: '#9ad6ff', t: 1.1 });
+        sfx.near();
+        if (nearSayT <= 0) { say(pick(PHRASES.near)); nearSayT = 5; }
+      }
+    }
+  }
+  keep(enemies, e => e.y < LH + 220 && e.y > -500);
+
+  for (const p of pickups) {
+    p.y += player.speed * PXK * dt;
+    if (!p.taken && player.deadT <= 0 && Math.abs(p.x - player.x) < 42 && Math.abs(p.y - player.y) < 62) { p.taken = true; collect(p); }
+  }
+  keep(pickups, p => !p.taken && p.y < LH + 80);
+
+  nearSayT -= dt;
+  if (dist >= orderDist) completeOrder();
+  updateFx(scroll, dt);
+
+  if (fuel <= 0 && mode === 'play') gameOver('fuel');
+}
+function updateFx(scroll, dt) {
+  for (const p of parts) {
+    p.life -= dt; p.x += p.vx * dt;
+    if (p.smoke) { p.y += p.vy * dt + scroll * 0.4; p.size += 9 * dt; }   // дым поднимается и растёт
+    else { p.y += p.vy * dt + scroll; p.vy += 180 * dt; }
+  }
+  keep(parts, p => p.life > 0);
+  for (const f of floats) { f.t -= dt; f.y += scroll - 55 * dt; }
+  keep(floats, f => f.t > 0);
+  for (const s of streaks) s.y += scroll * 2.2;
+  keep(streaks, s => s.y < controlTop);
+  if (banner) { banner.t -= dt; if (banner.t <= 0) banner = null; }
+  if (speech) { speech.t -= dt; if (speech.t <= 0) speech = speechQueue.length ? mkSpeech(speechQueue.shift()) : null; }
+  shake = Math.max(0, shake - dt * 1.6);
+}
+
+// ───────────── Ввод ─────────────
+const keys = { left: false, right: false, boost: false, brake: false };
+const input = { boost: false, brake: false, steer: 0 };   // steer: -1…1, из свайпа или кнопок
+const btnDown = { left: false, right: false, gas: false, brake: false };
+const pointers = new Map();
+const KEYMAP = {
+  ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+  ArrowUp: 'boost', KeyW: 'boost', ShiftLeft: 'boost', ShiftRight: 'boost',
+  ArrowDown: 'brake', KeyS: 'brake', Space: 'brake',
+};
+function toLogical(e) {
+  return { x: (e.clientX - rectL) / S, y: (e.clientY - rectT) / S };
+}
+function recompute() {                           // собрать руль и педали из свайпов, пальцев и клавиш
+  let steer = 0;                                 // свайп по дороге: руль следует за смещением пальца
+  for (const p of pointers.values()) {
+    if (p.y > HUD_H && p.y < controlTop && p.sx !== undefined) {
+      const d = p.x - p.sx, s = clamp((d - Math.sign(d) * 8) / 55, -1, 1);   // мёртвая зона 8 px
+      if (Math.abs(s) > Math.abs(steer)) steer = s;
+    }
+  }
+  if (keys.left) steer = -1; else if (keys.right) steer = 1;
+  btnDown.left = btnDown.right = btnDown.gas = btnDown.brake = false;
+  let gas = false, brake = false;
+  for (const p of pointers.values()) {
+    if (p.y >= controlTop) {                     // нижняя панель: кнопки
+      if (hit(p, btn.left)) { steer = -1; btnDown.left = true; }
+      if (hit(p, btn.right)) { steer = 1; btnDown.right = true; }
+      if (hit(p, btn.gas)) { gas = true; btnDown.gas = true; }
+      if (hit(p, btn.brake)) { brake = true; btnDown.brake = true; }
+    }
+  }
+  // педали считаем заново на каждое движение: палец ушёл с кнопки — педаль отпущена
+  input.boost = gas || keys.boost;
+  input.brake = brake || keys.brake;             // если нажаты обе — газ приоритетнее (см. update)
+  input.steer = clamp(steer, -1, 1);
+}
+function onPress(p) {
+  audioInit();
+  if (badOrientation) return;
+  if (mode === 'menu') { if (hit(p, ui.play)) { sfx.click(); startGame(); } return; }
+  if (mode === 'play') {
+    if (hitPad(p, btn.pause, 4)) { sfx.click(); mode = 'pause'; return; }
+    if (hitPad(p, btn.mute, 4)) toggleMute();
+    return;
+  }
+  if (mode === 'pause') {
+    if (hit(p, ui.resume)) { sfx.click(); mode = 'play'; }
+    else if (hit(p, ui.tomenu)) goMenu();
+    return;
+  }
+  if (mode === 'over') {
+    if (hit(p, ui.again)) { sfx.click(); startGame(); }
+    else if (hit(p, ui.send)) { sfx.click(); sendResult(); }
+    else if (hit(p, ui.tomenu)) goMenu();
+  }
+}
+window.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;                    // правая кнопка мыши и т.п. — мимо
+  e.preventDefault();
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}   // отпускание вне окна не «залипнет»
+  const p = toLogical(e);
+  if (p.y > HUD_H && p.y < controlTop) p.sx = p.x;   // точка старта свайпа-руля
+  pointers.set(e.pointerId, p);
+  onPress(p);
+  recompute();
+}, { passive: false });
+window.addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId)) return;
+  const p = toLogical(e), prev = pointers.get(e.pointerId);
+  if (prev && prev.sx !== undefined) p.sx = prev.sx;   // помним, откуда начался свайп
+  pointers.set(e.pointerId, p);
+  recompute();
+});
+const release = e => { pointers.delete(e.pointerId); recompute(); };
+window.addEventListener('pointerup', release);
+window.addEventListener('pointercancel', release);
+window.addEventListener('blur', () => { pointers.clear(); keys.left = keys.right = keys.boost = keys.brake = false; recompute(); });
+window.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+window.addEventListener('touchend', () => { if (AC && AC.state === 'suspended' && !document.hidden) AC.resume(); });
+window.addEventListener('gesturestart', e => e.preventDefault());
+window.addEventListener('contextmenu', e => e.preventDefault());
+window.addEventListener('keydown', e => {
+  audioInit();
+  if (e.repeat) { if (KEYMAP[e.code]) e.preventDefault(); return; }   // удержание клавиши не дёргает паузу/старт
+  if (e.code === 'Enter' || (e.code === 'Space' && mode !== 'play')) {
+    if (mode === 'menu') startGame();
+    else if (mode === 'over') { if (over && tg && !over.sent) sendResult(); else startGame(); }
+    else if (mode === 'pause') mode = 'play';
+    e.preventDefault(); return;
+  }
+  if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); recompute(); return; }
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') mode = 'pause'; else if (mode === 'pause') mode = 'play'; }
+  else if (e.code === 'KeyM') toggleMute();
+});
+window.addEventListener('keyup', e => { if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = false; recompute(); } });
+window.addEventListener('resize', requestResize);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', requestResize);
+document.addEventListener('visibilitychange', () => {   // свернули — игра на паузу и звук спит
+  if (document.hidden) { if (mode === 'play') mode = 'pause'; if (AC && AC.state === 'running') AC.suspend(); }
+  else if (AC && AC.state === 'suspended') AC.resume();
+});
+
+// ───────────── Фото шофёра ─────────────
+const photo = new Image();
+let photoReady = false, mouthInCar = { x: 0, y: 6, w: 8, h: 5 };
+function calcMouth() {                           // где на такси оказываются губы с фото
+  const pw = photo.width || 98, ph = photo.height || 129;
+  const kx = 26 / ((FACE_BOX[2] - FACE_BOX[0]) * pw), ky = 41 / ((FACE_BOX[3] - FACE_BOX[1]) * ph);
+  mouthInCar = {
+    x: -13 + (MOUTH[0] * pw - FACE_BOX[0] * pw) * kx,
+    y: -42 + (MOUTH[1] * ph - FACE_BOX[1] * ph) * ky,
+    w: MOUTH[2] * pw * kx, h: MOUTH[3] * ph * ky,
+  };
+}
+calcMouth();
+photo.onload = () => {                           // фото загрузилось — перерисовать всё, что с ним связано
+  photoReady = true;
+  calcMouth();
+  for (const k of Array.from(sprites.keys())) if (/^(hudPhoto|menuPhoto|taxiFace|taxiFull)/.test(k)) sprites.delete(k);
+};
+photo.src = DRIVER_PHOTO;
+
+// ───────────── Рисование: мир ─────────────
+function roadTile() {                            // весь дорожный фон одним тайлом высотой 480 px
+  return sprite('road', LW + 16, 480, 0, () => {
+    ctx.translate(8, 0);                         // поля по 8 px слева и справа — для тряски камеры
+    for (let i = 0; i < 4; i++) { ctx.fillStyle = i & 1 ? '#24602d' : '#2f743b'; ctx.fillRect(-8, i * 120, LW + 16, 120); }
+    ctx.fillStyle = '#8a8e96'; ctx.fillRect(ROAD_L - 16, 0, 16, 480); ctx.fillRect(ROAD_R, 0, 16, 480);   // тротуар и бордюр
+    ctx.fillStyle = '#6f737b'; ctx.fillRect(ROAD_L - 2, 0, 2, 480); ctx.fillRect(ROAD_R, 0, 2, 480);
+    ctx.fillStyle = '#3a3e46'; ctx.fillRect(ROAD_L, 0, ROAD_W, 480);                                       // асфальт и швы
+    ctx.fillStyle = 'rgba(0,0,0,0.09)';
+    for (let k = 0; k < 2; k++) ctx.fillRect(ROAD_L, k * 240, ROAD_W, 3);
+    ctx.fillStyle = '#dde1e8';                                                                               // разметка
+    for (const lx of [ROAD_L + ROAD_W / 3, ROAD_L + ROAD_W * 2 / 3]) for (let k = 0; k < 4; k++) ctx.fillRect(lx - 3, k * 120, 6, 56);
+    ctx.fillStyle = '#e9ecf1'; ctx.fillRect(ROAD_L + 4, 0, 3, 480); ctx.fillRect(ROAD_R - 7, 0, 3, 480);     // краевые линии
+    ctx.fillStyle = '#c3c8d0'; ctx.fillRect(ROAD_L - 7, 0, 7, 480); ctx.fillRect(ROAD_R, 0, 7, 480);         // отбойники
+    ctx.fillStyle = '#5b606a';
+    for (let k = 0; k < 12; k++) { ctx.fillRect(ROAD_L - 7, k * 40, 7, 12); ctx.fillRect(ROAD_R, k * 40, 7, 12); }
+  });
+}
+function drawWorld() {                           // три копирования готового тайла — и вся дорога на месте
+  const tile = roadTile(), off = scrollY % 480;
+  for (let y = off - 480; y < LH + 12; y += 480) stamp(tile, -8, y);
+  for (const s of scenery) drawScenery(s);
+}
+function drawScenery(s) {
+  if (s.y < -150 || s.y > LH + 150) return;
+  const x = s.side < 0 ? s.x : LW - s.x;
+  if (s.kind === 'tree') stampC(treeSprite(s.r < 21 ? 18 : s.r < 26 ? 23 : 28), x, s.y);       // три размера — кэш маленький
+  else if (s.kind === 'bush') stampC(bushSprite(s.r < 11 ? 9 : 12), x, s.y);
+  else if (s.kind === 'lamp') stamp(lampSprite(s.side), s.side < 0 ? 0 : LW - 112, s.y - 36);
+  else if (s.kind === 'house') stampC(houseSprite(s.color, s.v), x, s.y);
+  else if (s.kind === 'sign') stampC(signSprite(s.type), x, s.y);
+  else if (s.kind === 'board') stampC(boardSprite(s.text), x, s.y);
+}
+function treeSprite(r) {
+  return sprite('tree' + r, 2 * r + 12, 2 * r + 12, 0, () => {
+    const cx = r + 6, cy = r + 6;
+    ell(cx + 4, cy + 6, r, r * 0.95, 'rgba(0,0,0,0.25)');
+    ell(cx, cy, r, r * 0.95, '#1e5a2c');
+    ell(cx - 3, cy - 3, r * 0.74, r * 0.7, '#2e8340');
+    ell(cx - r * 0.3, cy - r * 0.35, r * 0.22, r * 0.2, 'rgba(255,255,255,0.18)');
+  });
+}
+function bushSprite(r) {
+  return sprite('bush' + r, 2 * r + 8, 2 * r + 8, 0, () => {
+    const cx = r + 4, cy = r + 4;
+    ell(cx, cy, r, r * 0.9, '#2e8340');
+    ell(cx - 2, cy - 2, r * 0.6, r * 0.55, '#3c9a4e');
+  });
+}
+function lampSprite(side) {
+  return sprite('lamp' + side, 112, 72, 0, () => {
+    const bx = side < 0 ? 10 : 102, hx = side < 0 ? 84 : 28;   // основание на краю, фонарь над дорогой
+    ell(hx, 36, 26, 34, 'rgba(255,236,170,0.10)');
+    line(bx, 36, hx, 36, '#3d424a', 4);
+    ell(bx, 36, 5, 5, '#23272d');
+    ell(hx, 36, 5, 5, '#fff3c4');
+  });
+}
+const HOUSE_W = [40, 48], HOUSE_H = [48, 64];
+function houseSprite(color, v) {
+  return sprite('house' + color + v, HOUSE_W[v] + 8, HOUSE_H[v] + 8, 0, () => {   // дом сверху: двускатная крыша и труба
+    const w = HOUSE_W[v], h = HOUSE_H[v], hw = w / 2, hh = h / 2, x = hw + 4, y = hh + 4;
+    box(x + 3, y - hh + 4, w, h, 4, 'rgba(0,0,0,0.25)');
+    box(x - hw, y - hh, w, h, 4, shade(color, 0.12), shade(color, -0.5), 2);
+    ctx.fillStyle = shade(color, -0.12); ctx.fillRect(x, y - hh + 2, hw - 2, h - 4);
+    line(x, y - hh, x, y + hh, shade(color, -0.5), 2);
+    ctx.fillStyle = '#5a4a42'; ctx.fillRect(x - hw + 7, y - hh + 8, 8, 8);
+    ell(x - hw + 11, y - hh + 12, 2, 2, '#2b2523');
+  });
+}
+function signSprite(type) {
+  return sprite('sign' + type, 28, 32, 0, () => {
+    const x = 14, y = 15;
+    ell(x, y + 3, 11, 11, 'rgba(0,0,0,0.25)');
+    ell(x, y, 4, 4, '#3d424a');
+    if (type === 0) {
+      ell(x, y, 12, 12, '#f4f1ea');
+      ctx.strokeStyle = '#d62828'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.stroke();
+      txt('60', x, y + 1, 10, '#1d1b16', 'center', 900);
+    } else {
+      box(x - 11, y - 11, 22, 22, 3, '#1d5fd6', '#0d3a8a', 2);
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x, y - 7); ctx.lineTo(x + 6, y + 5); ctx.lineTo(x - 6, y + 5); ctx.closePath(); ctx.fill();
+    }
+  });
+}
+function boardSprite(text) {
+  return sprite('board:' + text, 72, 56, 0, () => {
+    const x = 36, y = 22;
+    box(x + 3, y - 16, 64, 40, 4, 'rgba(0,0,0,0.25)');
+    box(x - 32, y - 20, 64, 40, 4, '#0f5c73', '#08323d', 2);
+    const lines = text.split('|');
+    lines.forEach((l, i) => txt(l, x, y + (lines.length === 1 ? 0 : i ? 8 : -8), lines.length === 1 ? 10 : 9, '#ffd54f', 'center', 900));
+    ctx.fillStyle = '#3d424a'; ctx.fillRect(x - 2, y + 20, 4, 12);
+  });
+}
+
+// ───────────── Рисование: машины ─────────────
+function wheels(x, y, w, front, rear) {
+  ctx.fillStyle = '#15161a';
+  rr(x - w / 2 - 3, y - front - 9, 7, 18, 3); ctx.fill();
+  rr(x + w / 2 - 4, y - front - 9, 7, 18, 3); ctx.fill();
+  rr(x - w / 2 - 3, y + rear - 9, 7, 18, 3); ctx.fill();
+  rr(x + w / 2 - 4, y + rear - 9, 7, 18, 3); ctx.fill();
+}
+function paintSedan(x, y, w, h, c) {
+  const hw = w / 2, hh = h / 2;
+  ell(x + 3, y + 6, hw + 4, hh, 'rgba(0,0,0,0.28)');
+  wheels(x, y, w, hh - 22, hh - 24);
+  box(x - hw, y - hh, w, h, 10, c, shade(c, -0.45), 2);
+  ctx.fillStyle = '#fff3c4'; rr(x - hw + 5, y - hh + 2, 11, 5, 2); ctx.fill(); rr(x + hw - 16, y - hh + 2, 11, 5, 2); ctx.fill();
+  ctx.fillStyle = '#ff3b30'; rr(x - hw + 5, y + hh - 7, 11, 5, 2); ctx.fill(); rr(x + hw - 16, y + hh - 7, 11, 5, 2); ctx.fill();
+  quad(x - hw + 9, y - hh + 16, x + hw - 9, y - hh + 16, x + hw - 6, y - hh + 33, x - hw + 6, y - hh + 33, C.glass);
+  quad(x - hw + 7, y + hh - 30, x + hw - 7, y + hh - 30, x + hw - 10, y + hh - 14, x - hw + 10, y + hh - 14, C.glass);
+  box(x - hw + 6, y - hh + 35, w - 12, h - 67, 5, shade(c, 0.2));
+  line(x - hw + 12, y - hh + 20, x + hw - 14, y - hh + 19, 'rgba(255,255,255,0.3)', 2);
+}
+function paintTruck(x, y, w, h, c) {
+  const hh = h / 2, hw = w / 2, top = y - hh;
+  ell(x + 3, y + 6, hw + 4, hh, 'rgba(0,0,0,0.28)');
+  ctx.fillStyle = '#15161a';
+  for (const oy of [30, hh - 46, hh - 22]) { rr(x - hw - 3, y + oy - 9, 7, 18, 3); ctx.fill(); rr(x + hw - 4, y + oy - 9, 7, 18, 3); ctx.fill(); }
+  box(x - hw, top + 54, w, h - 54, 6, '#e4e7ec', '#4a5059', 2);
+  ctx.strokeStyle = 'rgba(0,0,0,0.1)'; ctx.lineWidth = 1.5;
+  for (let ly = top + 68; ly < y + hh - 8; ly += 14) { ctx.beginPath(); ctx.moveTo(x - hw + 6, ly); ctx.lineTo(x + hw - 6, ly); ctx.stroke(); }
+  box(x - hw, top, w, 48, 8, c, shade(c, -0.45), 2);
+  quad(x - hw + 7, top + 12, x + hw - 7, top + 12, x + hw - 9, top + 28, x - hw + 9, top + 28, C.glass);
+  ctx.fillStyle = '#fff3c4'; rr(x - hw + 4, top + 2, 12, 5, 2); ctx.fill(); rr(x + hw - 16, top + 2, 12, 5, 2); ctx.fill();
+  ctx.fillStyle = '#ff3b30'; rr(x - hw + 4, y + hh - 7, 12, 5, 2); ctx.fill(); rr(x + hw - 16, y + hh - 7, 12, 5, 2); ctx.fill();
+}
+function paintSports(x, y, w, h, c) {
+  const hh = h / 2, hw = w / 2, top = y - hh;
+  ell(x + 3, y + 6, hw + 4, hh, 'rgba(0,0,0,0.28)');
+  wheels(x, y, w, hh - 20, hh - 20);
+  box(x - hw, top, w, h, 16, c, shade(c, -0.5), 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(x - 7, top + 4, 5, h - 8); ctx.fillRect(x + 2, top + 4, 5, h - 8);
+  quad(x - hw + 8, top + 14, x + hw - 8, top + 14, x + hw - 10, top + 30, x - hw + 10, top + 30, C.glass);
+  quad(x - hw + 10, y + hh - 26, x + hw - 10, y + hh - 26, x + hw - 13, y + hh - 14, x - hw + 13, y + hh - 14, C.glass);
+  box(x - hw - 3, y + hh - 6, w + 6, 7, 3, '#1b1b1f');
+  ctx.fillStyle = '#fff3c4'; rr(x - hw + 8, top + 1, 9, 4, 2); ctx.fill(); rr(x + hw - 17, top + 1, 9, 4, 2); ctx.fill();
+}
+function enemySprite(e) {                        // каждая машина трафика рисуется один раз и дальше копируется
+  const { type, color: c, w, h } = e;
+  return sprite('car:' + type + c, w + 16, h + 16, 0, () => {
+    const x = (w + 16) / 2, y = (h + 16) / 2;
+    if (type === 'truck') paintTruck(x, y, w, h, c); else if (type === 'sports') paintSports(x, y, w, h, c); else paintSedan(x, y, w, h, c);
+  });
+}
+function drawDriverFace(cx, cy, k) {              // запасной портрет, если фото не загрузилось: лысина, брови, родинка
+  const skin = '#e6b08c', skinD = '#b57a5a', ink = '#2b1d16';
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(k, k);
+  box(-18, 8, 36, 14, 6, '#7f9080');             // плечи куртки
+  ell(-11.5, 1, 2.8, 3.8, skin); ell(11.5, 1, 2.8, 3.8, skin);   // уши
+  ell(0, 0, 11.5, 13.5, skin);                   // голова
+  ell(0, 7.5, 8.5, 5.5, 'rgba(70,45,38,0.13)');  // щетина
+  ell(-3.5, -7.5, 4.2, 2.3, 'rgba(255,255,255,0.5)'); // блик на лысине
+  ctx.strokeStyle = ink; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-8.6, -5.2); ctx.lineTo(-2.4, -3.9); ctx.moveTo(2.4, -3.9); ctx.lineTo(8.6, -5.2); ctx.stroke();
+  for (const sx of [-5.2, 5.2]) {
+    ell(sx, -1, 3.5, 2.3, '#f4f1ea');
+    ell(sx, -1, 1.8, 1.8, '#8fa583');
+    ell(sx, -1, 0.95, 0.95, '#15161a');
+  }
+  ctx.strokeStyle = skinD; ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.moveTo(0.4, -0.4); ctx.lineTo(1.2, 3.2); ctx.lineTo(-1.2, 3.7); ctx.stroke();
+  ctx.strokeStyle = '#6b3f33'; ctx.lineWidth = 1.7;
+  ctx.beginPath(); ctx.moveTo(-3.8, 7); ctx.lineTo(3.8, 6.7); ctx.stroke();
+  ell(-8.2, 2.4, 1.1, 1.1, '#5a3528');           // родинка
+  ctx.restore();
+}
+function drawSwearMouth(x, y, w, h, seed) {       // открытый рот поверх губ с фото, когда шофёр ругается
+  const open = 0.15 + 0.85 * Math.abs(Math.sin(time * 14 + seed) * Math.sin(time * 5.2 + 1.7));
+  ctx.fillStyle = '#d3a07f';                      // прячем сомкнутые губы с фото
+  ctx.beginPath(); ctx.ellipse(x, y, w * 0.8, h * 0.75, 0, 0, TAU); ctx.fill();
+  const rx = w * (0.45 + 0.4 * open), ry = h * 0.55 * open + 0.9;
+  ctx.fillStyle = '#5e241d';
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); ctx.fill();
+  if (open > 0.55) {                              // зубы, когда рот раскрыт широко
+    ctx.fillStyle = 'rgba(255,245,235,0.9)';
+    ctx.fillRect(x - rx * 0.6, y - ry * 0.5, rx * 1.2, Math.max(0.9, ry * 0.35));
+  }
+}
+function mouthOverlay(ox, oy, sx, sy, seed) {     // рот на фото, нарисованном в прямоугольник с масштабом
+  if (!speech || !photoReady || mode === 'pause') return;
+  ctx.save(); ctx.translate(ox, oy); ctx.scale(sx, sy);
+  drawSwearMouth(MOUTH[0] * photo.width, MOUTH[1] * photo.height, MOUTH[2] * photo.width, MOUTH[3] * photo.height, seed);
+  ctx.restore();
+}
+function taxiBodySprite() {
+  return sprite('taxiBody', 80, 140, 0, () => {
+    ctx.translate(40, 70); ctx.scale(1.11, 1.1);
+    ell(3, 7, 31, 54, 'rgba(0,0,0,0.35)');
+    ctx.fillStyle = '#15161a';
+    for (const oy of [-28, 27]) { rr(-30, oy - 9, 7, 18, 3); ctx.fill(); rr(23, oy - 9, 7, 18, 3); ctx.fill(); }
+    box(-27, -52, 54, 104, 11, C.yellow, C.yellowD, 2.5);
+    for (let i = 0, sy = -34; sy < 40; sy += 6, i++) {       // шашечки по бортам
+      ctx.fillStyle = i % 2 ? '#f4f1ea' : '#15161a'; ctx.fillRect(-27, sy, 6, 6);
+      ctx.fillStyle = i % 2 ? '#15161a' : '#f4f1ea'; ctx.fillRect(21, sy, 6, 6);
+    }
+    ctx.beginPath(); ctx.moveTo(-21, -40); ctx.lineTo(21, -40); ctx.lineTo(23, -6); ctx.lineTo(-23, -6); ctx.closePath();
+    ctx.fillStyle = '#232d3d'; ctx.fill();
+    ctx.strokeStyle = C.yellowD; ctx.lineWidth = 1.5; ctx.stroke();
+    box(-13, -2, 26, 10, 3, '#15161a', '#000', 1);
+    txt('TAXI', 0, 2.5, 8, C.yellow, 'center', 900);
+    quad(-22, 8, 22, 8, 19, 31, -19, 31, '#232d3d');
+    line(-24, 36, 24, 36, 'rgba(92,67,0,0.6)', 1.5);
+    ctx.fillStyle = '#fff6c9'; rr(-24, -50, 11, 5, 2); ctx.fill(); rr(13, -50, 11, 5, 2); ctx.fill();
+    ctx.fillStyle = '#e53935'; rr(-24, 45, 10, 5, 2); ctx.fill(); rr(14, 45, 10, 5, 2); ctx.fill();
+  });
+}
+function taxiFaceSprite() {                       // лицо шофёра, вписанное в лобовое стекло
+  return sprite(photoReady ? 'taxiFace' : 'taxiFaceDraw', 56, 48, 0, () => {
+    ctx.translate(28, 44); ctx.scale(1.11, 1.1);
+    ctx.beginPath(); ctx.moveTo(-19.9, -38.6); ctx.lineTo(19.9, -38.6); ctx.lineTo(21.8, -7.4); ctx.lineTo(-21.8, -7.4); ctx.closePath(); ctx.clip();
+    if (photoReady) {
+      const pw = photo.width, ph = photo.height;
+      ctx.drawImage(photo, FACE_BOX[0] * pw, FACE_BOX[1] * ph, (FACE_BOX[2] - FACE_BOX[0]) * pw, (FACE_BOX[3] - FACE_BOX[1]) * ph, -13, -42, 26, 41);
+    } else drawDriverFace(0, -23, 1.0);
+  });
+}
+function taxiFullSprite() {                      // кузов вместе с лицом — одним копированием, пока шофёр молчит
+  return sprite('taxiFull', 80, 140, 0, () => { stamp(taxiBodySprite(), 0, 0); stamp(taxiFaceSprite(), 12, 26); });
+}
+function drawTaxi(x, y, angle, alpha) {
+  const talking = speech && photoReady && mode !== 'pause';
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  if (angle) ctx.rotate(angle);
+  if (!talking) {
+    stamp(taxiFullSprite(), -40, -70);
+  } else {
+    stamp(taxiBodySprite(), -40, -70);
+    stamp(taxiFaceSprite(), -28, -44);
+    ctx.scale(1.11, 1.1);
+    drawSwearMouth(mouthInCar.x, mouthInCar.y, mouthInCar.w, mouthInCar.h, 0);
+  }
+  ctx.restore();
+}
+
+// ───────────── Рисование: пикапы, эффекты ─────────────
+function badge(x, y, color, stroke) {
+  ell(x + 2, y + 4, 19, 19, 'rgba(0,0,0,0.3)');
+  ell(x, y, 19, 19, stroke);
+  ell(x, y, 16, 16, color);
+}
+function pickupSprite(kind) {
+  return sprite('pk:' + kind, 44, 44, 0, () => {
+    const x = 22, y = 22;
+    ctx.save(); ctx.translate(x, y);
+    if (kind === 'fuel') {
+      badge(0, 0, '#ffd54f', '#8a6a00');
+      ctx.fillStyle = '#15161a';
+      rr(-8, -8, 12, 17, 2); ctx.fill();               // корпус колонки
+      ctx.fillStyle = '#ffd54f'; rr(-5.5, -5.5, 7, 5, 1); ctx.fill();  // окошко
+      ctx.fillStyle = '#15161a'; ctx.fillRect(5, -3, 3, 9); ctx.fillRect(6, -6, 3, 3); // пистолет
+    } else {
+      badge(0, 0, '#4fb3ff', '#124a80');
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ell(-2, -9, 4, 4, '#fff');
+      ctx.beginPath();
+      ctx.moveTo(-2, -4); ctx.lineTo(-2, 5);           // тело
+      ctx.moveTo(-2, -2); ctx.lineTo(-9, 4);           // рука опущена
+      ctx.moveTo(-2, -2); ctx.lineTo(5, -11);          // рука поднята: «Такси!»
+      ctx.moveTo(-2, 5); ctx.lineTo(-7, 13);
+      ctx.moveTo(-2, 5); ctx.lineTo(3, 13);
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
+}
+function dotSprite(color, soft) {                 // частица: спрайт копируется быстрее, чем строится окружность
+  return sprite('dot:' + color + (soft ? 's' : ''), 16, 16, 0, () => {
+    if (!soft) { ell(8, 8, 8, 8, color); return; }
+    const g = ctx.createRadialGradient(8, 8, 1, 8, 8, 8);   // дым — с мягкими краями
+    g.addColorStop(0, color); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 16, 16);
+  });
+}
+function drawFx() {
+  for (const s of streaks) line(s.x, s.y, s.x, s.y + s.len, 'rgba(255,255,255,' + s.a.toFixed(2) + ')', 2);
+  for (const p of parts) {
+    ctx.globalAlpha = clamp(p.life / p.max, 0, 1);
+    const r = p.size * 1.3;
+    ctx.drawImage(dotSprite(p.color, p.smoke), p.x - r, p.y - r, r * 2, r * 2);
+  }
+  ctx.globalAlpha = 1;
+  for (const f of floats) {
+    ctx.globalAlpha = clamp(f.t / 0.4, 0, 1);
+    txt(f.text, f.x, f.y, 16, f.color, 'center', 900, 4, 'rgba(0,0,0,0.7)');
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ───────────── Рисование: интерфейс ─────────────
+function photoSprite(key, w, h) {                // фото с закруглёнными углами (для удостоверений)
+  return sprite(key, w, h, 0, () => {
+    if (photoReady) { ctx.save(); rr(0, 0, w, h, 5); ctx.clip(); ctx.drawImage(photo, 0, 0, w, h); ctx.restore(); }
+    else {
+      ctx.fillStyle = '#2a2f3a'; ctx.fillRect(0, 0, w, h);
+      ctx.save(); ctx.translate(w / 2, h / 2 + 2); ctx.scale(w / 34, w / 34); drawDriverFace(0, 0, 1); ctx.restore();
+    }
+    box(0, 0, w, h, 5, null, '#8b8577', 1.5);
+  });
+}
+function taxiIconSprite() {
+  return sprite('taxiIcon', 26, 16, 0, () => {
+    box(1, 1, 24, 14, 4, C.yellow, C.yellowD, 1.5);
+    ctx.fillStyle = '#15161a'; ctx.fillRect(8, 3, 10, 4); ctx.fillRect(1, 10, 4, 4); ctx.fillRect(21, 10, 4, 4);
+    ctx.fillStyle = '#fff3c4'; ctx.fillRect(4, 1, 4, 2); ctx.fillRect(18, 1, 4, 2);
+  });
+}
+function roundBtnBg(r) {
+  ell(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.w / 2, 'rgba(255,255,255,0.1)');
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(r.x + r.w / 2, r.y + r.h / 2, r.w / 2 - 1, 0, TAU); ctx.stroke();
+}
+function drawSpeaker(x, y, on) {
+  ctx.fillStyle = '#f4f1ea';
+  ctx.beginPath(); ctx.moveTo(x - 9, y - 3); ctx.lineTo(x - 5, y - 3); ctx.lineTo(x - 1, y - 7); ctx.lineTo(x - 1, y + 7); ctx.lineTo(x - 5, y + 3); ctx.lineTo(x - 9, y + 3); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#f4f1ea'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  ctx.beginPath();
+  if (on) ctx.arc(x, y, 6, -0.8, 0.8);
+  else { ctx.moveTo(x + 3, y - 5); ctx.lineTo(x + 10, y + 5); ctx.moveTo(x + 10, y - 5); ctx.lineTo(x + 3, y + 5); }
+  ctx.stroke();
+}
+function speakerSprite() {
+  return sprite('spk' + (muted ? 0 : 1), 26, 20, 0, () => drawSpeaker(13, 10, !muted));
+}
+function hudSprite() {                           // всё постоянное на верхней панели — одним спрайтом
+  return sprite('hud', LW, HUD_H, 0, () => {
+    ctx.fillStyle = '#11141a'; ctx.fillRect(0, 0, LW, HUD_H);   // панель непрозрачная: под ней дорогу можно не рисовать
+    ctx.fillStyle = C.yellow; ctx.fillRect(0, HUD_H - 2, LW, 2);
+    box(8, 8, 72, 100, 8, C.paper, '#8b8577', 2);            // рамка удостоверения
+    txt('ШАФЁР', 44, 98, 9, C.ink, 'center', 900);
+    box(96, 31, 272, 10, 5, 'rgba(255,255,255,0.14)');      // шкала заказа
+    ctx.fillStyle = '#f4f1ea'; ctx.fillRect(368, 24, 2, 24);
+    ctx.fillStyle = '#e53935'; ctx.fillRect(370, 24, 10, 7);
+    txt('КУЗОВ', 100, 77, 9, C.gray, 'left', 800);          // шкала кузова
+    box(142, 72, 130, 10, 5, 'rgba(255,255,255,0.14)');
+    box(386, 80, 84, 12, 6, 'rgba(255,255,255,0.14)');      // шкала бензина и её значок
+    ctx.fillStyle = '#d62828'; rr(372, 79, 10, 14, 2); ctx.fill();
+    ctx.fillStyle = '#15161a'; ctx.fillRect(380, 80, 3, 3);
+    roundBtnBg(btn.mute); roundBtnBg(btn.pause);            // кнопки «звук» и «пауза»
+    const bx = btn.pause.x + btn.pause.w / 2, by = btn.pause.y + btn.pause.h / 2;
+    ctx.fillStyle = '#f4f1ea'; ctx.fillRect(bx - 5, by - 6, 3.5, 12); ctx.fillRect(bx + 1.5, by - 6, 3.5, 12);
+  });
+}
+function drawHUD() {
+  stamp(hudSprite(), 0, 0);
+  stamp(photoSprite('hudPhoto', 62, 78), 13, 13);
+  mouthOverlay(13, 13, 62 / (photo.width || 98), 78 / (photo.height || 129), 1);
+  stampC(speakerSprite(), btn.mute.x + btn.mute.w / 2, btn.mute.y + btn.mute.h / 2);
+  // заказ
+  txt(orderLabel, 232, 21, 13, C.white, 'center', 800);
+  const bx = 96, bw = 272, pr = clamp(dist / orderDist, 0, 1);
+  if (pr > 0.03) box(bx, 31, bw * pr, 10, 5, C.yellow);
+  const tx = bx + bw * pr;                       // указатель прогресса
+  ctx.fillStyle = C.ink; ctx.fillRect(tx - 3.5, 26, 7, 20);
+  ctx.fillStyle = C.white; ctx.fillRect(tx - 2, 27.5, 4, 17);
+  txt('осталось ' + Math.max(0, orderDist - dist).toFixed(1).replace('.', ',') + ' км', 368, 60, 12, C.gray, 'right', 700);
+  // жизни
+  const icon = taxiIconSprite();
+  for (let i = 0; i < 3; i++) { ctx.globalAlpha = i < lives ? 1 : 0.2; stampC(icon, 108 + i * 30, 60); }
+  ctx.globalAlpha = 1;
+  // кузов: сколько ударов осталось до развала
+  const dmg = clamp(1 - bumps / BUMPS_MAX, 0, 1);
+  if (dmg > 0.02) box(142, 72, 130 * dmg, 10, 5, bumps >= BUMPS_MAX - 3 ? (Math.floor(time * 4) % 2 ? '#ff5a4e' : '#b3352c') : dmg > 0.5 ? '#6fd37a' : '#ffc21d');
+  // деньги, скорость, бензин
+  const mt = fmt(money) + ' ₽', ms = mt.length > 13 ? 11 : mt.length > 11 ? 13 : mt.length > 9 ? 16 : 20;   // длинная сумма не залезает на шкалу кузова
+  digits(mt, 368, 92, ms, C.yellow, 'right', 900);
+  const sw = digits(String(Math.round(player.speed)), 470, 64, 30, C.white, 'right', 900);
+  txt('км/ч', 470 - sw - 6, 68, 11, C.gray, 'right', 700);
+  const low = fuel < 25, blink = low && Math.floor(time * 4) % 2 === 0;
+  if (fuel > 0.5) box(386, 80, 84 * clamp(fuel / 100, 0, 1), 12, 6, low ? (blink ? '#ff5a4e' : '#ffb1aa') : fuel > 50 ? '#6fd37a' : '#ffc21d');
+}
+const PADS = [['left', '◀', '#2a2f3a', 30], ['right', '▶', '#2a2f3a', 30], ['brake', 'ТОРМОЗ', '#7f2d26', 17], ['gas', 'ГАЗ', '#1f7a3a', 22]];
+function paintPad(k, label, color, size, pressed, ox, oy) {
+  const r = btn[k], dy = pressed ? 3 : 0;
+  box(ox, oy + dy, r.w, r.h - dy, 18, pressed ? shade(color, -0.12) : color, 'rgba(255,255,255,0.14)', 2);
+  txt(label, ox + r.w / 2, oy + dy + (r.h - dy) / 2 + 1, size, '#f4f1ea', 'center', 900);
+}
+function controlsSprite() {                      // нижняя панель с кнопками — одним спрайтом
+  return sprite('ctrl', LW, BAR_H, 0, () => {
+    ctx.fillStyle = '#0c0e13'; ctx.fillRect(0, 0, LW, BAR_H);
+    for (const [k, label, color, size] of PADS) paintPad(k, label, color, size, false, btn[k].x, btn[k].y - controlTop);
+  });
+}
+function padSprite(k) {                          // нажатая кнопка рисуется поверх
+  const r = btn[k];
+  return sprite('pad:' + k, r.w, r.h, 2, () => {
+    const pad = PADS.find(p => p[0] === k);
+    paintPad(k, pad[1], pad[2], pad[3], true, 0, 0);
+  });
+}
+function drawControls() {
+  stamp(controlsSprite(), 0, controlTop);
+  for (const [k] of PADS) if (btnDown[k]) stamp(padSprite(k), btn[k].x, btn[k].y);
+}
+function drawSpeech() {
+  if (!speech) return;
+  const a = Math.min(1, (speech.dur - speech.t) / 0.12, speech.t / 0.25);
+  ctx.save(); ctx.globalAlpha = clamp(a, 0, 1);
+  if (!speech.lines) {                           // разбивку на строки считаем один раз на фразу
+    ctx.font = fontStr(15, 700);
+    speech.lines = wrap(speech.text, 285);
+    let w = 0;
+    for (const l of speech.lines) w = Math.max(w, ctx.measureText(l).width);
+    speech.w = w + 24;
+  }
+  const lines = speech.lines, h = lines.length * 20 + 14, x = 84, y = HUD_H + 10;
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; rr(x + 2, y + 3, speech.w, h, 10); ctx.fill();
+  ctx.fillStyle = '#f4f1ea';
+  ctx.beginPath(); ctx.moveTo(x + 6, y + 1); ctx.lineTo(x - 24, y - 12); ctx.lineTo(x + 26, y + 1); ctx.closePath(); ctx.fill();
+  rr(x, y, speech.w, h, 10); ctx.fill();
+  lines.forEach((l, i) => txt(l, x + 12, y + 17 + i * 20, 15, C.ink, 'left', 700));
+  ctx.restore();
+}
+function drawBanner() {
+  if (!banner) return;
+  const k = banner.t > banner.dur - 0.25 ? (banner.dur - banner.t) / 0.25 : banner.t < 0.3 ? banner.t / 0.3 : 1;
+  const y = Math.max(200, controlTop * 0.4);
+  ctx.save(); ctx.globalAlpha = clamp(k, 0, 1); ctx.translate(0, (1 - k) * -20);
+  box(LW / 2 - 175, y - 36, 350, 72, 14, 'rgba(12,14,19,0.93)', C.yellow, 3);
+  txt(banner.l1, LW / 2, y - 11, 24, C.yellow, 'center', 900);
+  txt(banner.l2, LW / 2, y + 17, 15, C.white, 'center', 700);
+  ctx.restore();
+}
+function dim(a) { ctx.fillStyle = 'rgba(8,10,14,' + a + ')'; ctx.fillRect(0, 0, LW, LH); }
+function drawBtn(r, label, fill, color, size) {
+  const s = sprite('btn:' + label + '|' + r.w + 'x' + r.h + '|' + size + '|' + fill, r.w, r.h, 2, () => {
+    box(2, 6, r.w, r.h, 16, 'rgba(0,0,0,0.35)');
+    box(2, 2, r.w, r.h, 16, fill, shade(fill, -0.4), 2.5);
+    txt(label, 2 + r.w / 2, 2 + r.h / 2 + 1, size, color, 'center', 900);
+  });
+  stamp(s, r.x, r.y);
+}
+
+function drawMenu() {
+  dim(0.62);
+  const taxiTop = LH - 152, m = clamp((taxiTop - 12) / 510, 0.8, 1), oy = Math.max(0, (taxiTop - 510 * m) / 2);
+  const Y = dy => oy + dy * m;
+  txt('СУРОВЫЙ', LW / 2, Y(48), 50 * m, C.yellow, 'center', 900, 8 * m, '#2a1d00');
+  txt('ТАКСИСТ', LW / 2, Y(100), 50 * m, C.white, 'center', 900, 8 * m, '#2a1d00');
+  txt('дорога не прощает ошибок', LW / 2, Y(140), 14 * m, '#c9ced8', 'center', 600);
+  // удостоверение
+  ctx.save(); ctx.translate(LW / 2 - 150 * m, Y(164)); ctx.scale(m, m);
+  const card = sprite('menuCard', 300, 172, 4, () => {
+    box(3, 5, 300, 168, 12, 'rgba(0,0,0,0.4)');
+    box(0, 0, 300, 168, 12, C.paper, '#8b8577', 2);
+    txt('УДОСТОВЕРЕНИЕ', 122, 26, 12, '#6b6558', 'left', 800);
+    txt('ТАКСИ-ШОФЁРА', 122, 42, 12, '#6b6558', 'left', 800);
+    txt('Стаж: вся жизнь', 122, 104, 12, '#3a362e', 'left', 600);
+    txt('Категория: СУРОВЫЙ', 122, 120, 12, '#3a362e', 'left', 600);
+    ctx.save(); ctx.translate(260, 147); ctx.rotate(-0.25);            // печать
+    ctx.strokeStyle = 'rgba(198,47,47,0.8)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 21, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 16.5, 0, TAU); ctx.stroke();
+    txt('ДОПУЩЕН', 0, 0, 6.5, 'rgba(198,47,47,0.85)', 'center', 900);
+    ctx.restore();
+  });
+  stamp(card, -4, -4);
+  stamp(photoSprite('menuPhoto', 96, 126), 12, 12);
+  mouthOverlay(12, 12, 96 / (photo.width || 98), 126 / (photo.height || 129), 2);
+  const nm = playerName();
+  txt(nm ? nm : 'ШАФЁР', 122, 74, 22, C.ink, 'left', 900);
+  ctx.restore();
+  drawBtn(ui.play = { x: LW / 2 - 140 * m, y: Y(366), w: 280 * m, h: 64 * m }, 'ПОЕХАЛИ', C.yellow, '#1d1400', 26 * m);
+  const hint = hasTouch ? 'СВАЙП влево/вправо — руль  ·  ГАЗ — ускорение  ·  ТОРМОЗ' : '← → — руль  ·  ↑ — газ  ·  ↓ или пробел — тормоз  ·  P — пауза';
+  txt(hint, LW / 2, Y(454), 13 * m, '#dfe3ea', 'center', 600);
+  txt('Бензин кончается, кузов выдержит 12 ударов, отбойник — только 3', LW / 2, Y(476), 12 * m, '#aab0bc', 'center', 600);
+  if (best) txt('Рекорд: ' + fmt(best) + ' ₽', LW / 2, Y(502), 14 * m, C.yellow, 'center', 800);
+  drawTaxi(player.x, player.y, 0, 1);            // такси с шофёром внизу
+}
+function drawOver() {
+  dim(0.7);
+  const cy = Math.max(130, LH * 0.18);
+  txt('СМЕНА ОКОНЧЕНА', LW / 2, cy, 36, C.yellow, 'center', 900, 8, '#2a1d00');
+  txt(over.reason === 'fuel' ? 'Бензин кончился' : 'Такси разбито', LW / 2, cy + 32, 16, C.white, 'center', 700);
+  const cw = 320, ch = 170, cx = (LW - cw) / 2, cyy = cy + 58;
+  box(cx + 2, cyy + 4, cw, ch, 14, 'rgba(0,0,0,0.4)');
+  box(cx, cyy, cw, ch, 14, C.paper, C.ink, 3);
+  txt(over.newBest ? 'НОВЫЙ РЕКОРД!' : 'ЗАРАБОТАНО', LW / 2, cyy + 26, 13, over.newBest ? '#c62f2f' : '#6b6558', 'center', 900);
+  txt(fmt(money) + ' ₽', LW / 2, cyy + 64, 40, C.ink, 'center', 900);
+  txt('Дистанция: ' + kmTotal.toFixed(1).replace('.', ',') + ' км', LW / 2, cyy + 102, 13, '#3a362e', 'center', 700);
+  txt('Заказов: ' + ordersDone + '  ·  Пассажиров: ' + passengers, LW / 2, cyy + 124, 13, '#3a362e', 'center', 700);
+  txt('Рекорд: ' + fmt(best) + ' ₽', LW / 2, cyy + 148, 13, '#3a362e', 'center', 700);
+  const by = cyy + ch + 22;
+  drawBtn(ui.again = { x: LW / 2 - 140, y: by, w: 280, h: 60 }, 'ЕЩЁ РАЗ', C.yellow, '#1d1400', 24);
+  if (tg && !over.sent) {
+    drawBtn(ui.send = { x: LW / 2 - 140, y: by + 70, w: 280, h: 46 }, over.failed ? 'НЕ УДАЛОСЬ ОТПРАВИТЬ' : 'ОТПРАВИТЬ В БОТ СЕЙЧАС', '#2a2f3a', C.white, 15);
+    if (over.countdown > 0) txt('результат уйдёт в бот через ' + Math.ceil(over.countdown) + '…', LW / 2, by + 134, 12, C.gray, 'center', 600);
+    ui.tomenu = { x: LW / 2 - 60, y: by + 150, w: 120, h: 30 };
+    txt('в меню', LW / 2, by + 165, 13, C.gray, 'center', 700);
+  } else {
+    ui.send = null;
+    drawBtn(ui.tomenu = { x: LW / 2 - 140, y: by + 70, w: 280, h: 46 }, 'В МЕНЮ', '#2a2f3a', C.white, 16);
+  }
+}
+function drawPause() {
+  dim(0.6);
+  const cy = LH * 0.38;
+  txt('ПАУЗА', LW / 2, cy, 40, C.yellow, 'center', 900, 8, '#2a1d00');
+  drawBtn(ui.resume = { x: LW / 2 - 140, y: cy + 40, w: 280, h: 60 }, 'ПРОДОЛЖИТЬ', C.yellow, '#1d1400', 22);
+  drawBtn(ui.tomenu = { x: LW / 2 - 140, y: cy + 110, w: 280, h: 46 }, 'В МЕНЮ', '#2a2f3a', C.white, 16);
+}
+function drawRotate() {
+  dim(0.85);
+  const cy = LH / 2, a = Math.sin(time * 2.5) * 0.5;
+  ctx.save(); ctx.translate(LW / 2, cy - 40); ctx.rotate(a);
+  box(-26, -46, 52, 92, 9, '#f4f1ea', '#8b8577', 3);
+  ctx.fillStyle = '#ffc21d'; ctx.fillRect(-20, -38, 40, 64);
+  ctx.fillStyle = '#15161a'; ctx.fillRect(-6, 32, 12, 5);
+  ctx.restore();
+  txt('Поверни телефон вертикально', LW / 2, cy + 40, 20, C.white, 'center', 900, 5, '#000');
+  txt('дорога должна идти вверх', LW / 2, cy + 70, 13, C.gray, 'center', 600);
+}
+function drawSlowNotice() {                      // окно браузера само тормозит кадры — говорим об этом прямо
+  if (!slowFps || mode !== 'play') return;
+  const msg = 'Мало кадров (' + Math.round(fpsRate) + '/с) — игра замедлена. Открой её в обычной вкладке браузера или на телефоне.';
+  const w = 440, y = controlTop - 34;
+  box(LW / 2 - w / 2, y, w, 26, 13, 'rgba(12,14,19,0.9)');
+  txt(msg, LW / 2, y + 13, 11, '#ffd54f', 'center', 700);
+}
+
+function draw() {
+  ctx.setTransform(DPR * S, 0, 0, DPR * S, 0, 0);
+  ctx.save();
+  // мир рисуем только в полосе между панелями: под ними всё равно ничего не видно
+  const top = mode === 'menu' ? 0 : HUD_H, bottom = mode === 'menu' ? LH : controlTop;
+  ctx.beginPath(); ctx.rect(0, top, LW, bottom - top); ctx.clip();
+  if (shake > 0) ctx.translate(rand(-1, 1) * shake * 12, rand(-1, 1) * shake * 12);
+  drawWorld();
+  drawFx();
+  for (const p of pickups) stampC(pickupSprite(p.kind), p.x, p.y + Math.sin(time * 6 + p.x) * 4);
+  for (const e of enemies) if (e.y > -e.h - 10 && e.y < LH + e.h + 10) stampC(enemySprite(e), e.x, e.y);
+  if (mode !== 'over' && player.deadT <= 0) {
+    const blink = player.invT > 0 && Math.floor(time * 12) % 2 === 0;
+    drawTaxi(player.x, player.y, player.angle, blink ? 0.35 : 1);
+  }
+  if (mode !== 'menu') drawBanner();
+  ctx.restore();
+  if (mode === 'menu') drawMenu();
+  else {
+    drawHUD(); drawSpeech(); drawControls(); drawSlowNotice();
+    if (mode === 'pause') drawPause();
+    else if (mode === 'over') drawOver();
+  }
+  if (badOrientation) drawRotate();
+}
+
+// ───────────── Главный цикл ─────────────
+const MIN_FRAME_MS = 12;                         // экран 90/120 Гц: рисуем не чаще ~60 раз в секунду — берегём батарею
+let last = 0, lastDraw = 0, prevMode = '', time = 0, acc = 0, engT = 0, fpsN = 0, fpsT = 0, fpsRate = 60, slowFps = false, redrawStatic = true;
+function staticFrame() {                         // кадр, в котором на экране ничего не меняется, — перерисовывать незачем
+  if (redrawStatic || badOrientation || mode === 'play' || mode === 'menu') return false;
+  if (mode === 'pause') return true;
+  return !(parts.length || floats.length || speech || banner || (over && over.countdown > 0));
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (resizePending) resize();                   // все resize-события пачки применяем один раз перед кадром
+  if (!last) last = now;
+  let dt = (now - last) / 1000; last = now;
+  if (dt > 0.25) dt = 0.25;                      // после долгой паузы не навёрстываем всё сразу
+  time += dt;
+  if (mode !== prevMode) { prevMode = mode; redrawStatic = true; }   // сменился экран — перерисовать
+  fpsN++; fpsT += dt;                            // частота кадров — чтобы заметить тормозящее окно
+  if (fpsT >= 1) { fpsRate = fpsN / fpsT; fpsN = 0; fpsT = 0; slowFps = fpsRate < 6; }
+  player.y = mode === 'menu' ? LH - 100 : controlTop - 128;
+  if (mode === 'play' && !badOrientation) {
+    acc += dt;                                   // логика идёт фиксированными шагами и не зависит от частоты кадров
+    for (let n = 0; n < 15 && acc >= STEP_S; n++) {
+      update(STEP_S); acc -= STEP_S;
+      if (mode !== 'play') { acc = 0; break; }
+    }
+  } else {
+    acc = 0;
+    if (mode === 'over') { updateFx(0, dt); if (over && over.countdown > 0) { over.countdown -= dt; if (over.countdown <= 0) sendResult(); } }
+    else if (mode === 'menu') { const sc = 110 * dt; scrollY = (scrollY + sc) % 960000; updateScenery(sc); updateFx(sc, dt); }
+  }
+  if ((engT += dt) >= 0.06) { engT = 0; engineUpdate(); musicDuck(); }
+  if (staticFrame() || now - lastDraw < MIN_FRAME_MS) return;
+  lastDraw = now; redrawStatic = false;
+  draw();
+}
+
+resize();
+window.addEventListener('load', requestResize);  // на iOS размеры встают на место только после загрузки
+// Отладочный доступ к состоянию игры: открыть страницу с #debug и смотреть window.__game в консоли
+if (location.hash === '#debug') {
+  window.__game = { player, startGame, goMenu, orderName, say, audio: () => !!AC, music: () => !!musicGain, update, draw,
+    get mode() { return mode; }, get fuel() { return fuel; }, set fuel(v) { fuel = v; },
+    get money() { return money; }, get lives() { return lives; }, set lives(v) { lives = v; },
+    get dist() { return dist; }, get orderN() { return orderN; }, get over() { return over; }, set dist(v) { dist = v; },
+    get enemies() { return enemies; }, get pickups() { return pickups; }, get bumps() { return bumps; }, get fps() { return fpsRate; } };
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
